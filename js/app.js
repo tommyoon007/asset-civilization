@@ -369,7 +369,8 @@
   let derived = {};
 
   function compute() {
-    const today = DATA.last_trading_day;
+    // 기기에 저장한 기록이 마지막 거래일보다 뒤면 그 날을 '오늘'로 본다
+    const today = (HIST && HIST.end && HIST.end > DATA.last_trading_day) ? HIST.end : DATA.last_trading_day;
     const fxNow = lastPrice("USDKRW");
     const principal = state.deposits.reduce((s, d) => s + d.amount, 0);
     const th = thresholdsFor(state.deposits, state);
@@ -532,7 +533,10 @@
 
   /* ---------- 실제 계좌 역사 (2021-01-01 ~ 2026-11-27) ---------- */
   const HIST_START = "2021-01-01";
-  let HIST = null;
+  let HIST = null;          // 화면에 쓰는 계좌 역사(저장 기록을 얹은 것)
+  let HIST_BASE = null;     // 원본(시세 번들 또는 #seed= 로 만든 역사) — 저장 기록을 지웠을 때 되돌아갈 바탕
+  let PUBLIC_HIST = null;   // 공개 계좌 역사(예시) — 기기에 기록이 적을 때의 바탕
+  let USER_PTS = [];        // 이 기기에서 직접 저장한 [YYYYMMDD, 평가액]
 
   function histArr(key) {
     return (HIST && HIST.series && HIST.series[key]) ? HIST.series[key].v : null;
@@ -598,6 +602,181 @@
     const out = { local: true, start: seedDate(0), end: lastDs, series: {} };
     Object.keys(ser).forEach((k) => { out.series[k] = { label: label[k], v: ser[k] }; });
     return out;
+  }
+
+  /* ---------- 날짜별 평가액 기록 (이 브라우저에만 · HIST_KEY) ----------
+     저장 구조: { start, end, acct:[[YYYYMMDD, 평가액]...], user:[YYYYMMDD...] }
+     acct 는 #seed= 로 받은 기록과 섞여 있고, user 는 이 화면에서 직접 저장한 날짜만 담는다. */
+  function readHistStore() {
+    try {
+      const raw = localStorage.getItem(HIST_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      return (o && Array.isArray(o.acct)) ? o : null;
+    } catch (e) { return null; }
+  }
+  function ymdOf(ds) { return Number(String(ds).replace(/-/g, "")); }
+  function isoOf(ymd) {
+    const t = String(ymd);
+    return t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8);
+  }
+  function todayIso() {
+    const t = new Date();
+    return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+  }
+  function userPointList() {
+    const o = readHistStore();
+    if (!o) return [];
+    const map = {};
+    o.acct.forEach(function (r) { map[Number(r[0])] = Number(r[1]); });
+    const list = Array.isArray(o.user) ? o.user : [];
+    return list.map(Number)
+      .filter(function (k) { return isFinite(map[k]) && map[k] > 0; })
+      .map(function (k) { return [k, map[k]]; })
+      .sort(function (a, b) { return a[0] - b[0]; });
+  }
+
+  /* 저장한 날짜를 계좌 역사에 얹는다 — 같은 날짜는 저장값이 이기고,
+     마지막 기록보다 뒤 날짜는 지수도 그날 시세 비율로 늘려 준다. */
+  function mergeUserPoints(base, pts) {
+    if (!base || !base.series || !base.series.ACCT || !pts || !pts.length) return base;
+    const ser = {};
+    Object.keys(base.series).forEach(function (k) {
+      ser[k] = { label: base.series[k].label, v: base.series[k].v.map(function (r) { return [r[0], r[1]]; }) };
+    });
+    const acct = ser.ACCT.v;
+    ["ACCTUSD", "FX", "CUM", "DJI", "SPX", "NDX", "TGT"].forEach(function (k) {
+      if (!ser[k]) ser[k] = { label: k, v: [] };
+    });
+    for (let p = 0; p < pts.length; p++) {
+      const ymd = Number(pts[p][0]);
+      const val = Math.round(Number(pts[p][1]));
+      if (!(val > 0)) continue;
+      const ds = isoOf(ymd);
+      const last = acct.length ? acct[acct.length - 1] : null;
+      if (!last || ymd > last[0]) {
+        const f = priceAt("USDKRW", ds);
+        const prevDs = last ? isoOf(last[0]) : HIST_START;
+        const fPrev = priceAt("USDKRW", prevDs) || f;
+        const cum = ser.CUM.v.length ? ser.CUM.v[ser.CUM.v.length - 1][1] : 0;
+        ["DJI", "SPX", "NDX"].forEach(function (k) {
+          const arr = ser[k].v;
+          const lv = arr.length ? arr[arr.length - 1][1] : 0;
+          const p0 = priceAt(k, prevDs);
+          const p1 = priceAt(k, ds);
+          arr.push([ymd, Math.round(lv * (p0 > 0 ? p1 / p0 : 1) * (fPrev > 0 ? f / fPrev : 1))]);
+        });
+        let t = 0;
+        for (let i = 0; i < state.deposits.length; i++) {
+          const dp = state.deposits[i];
+          if (dp.date <= ds) t += Number(dp.amount) * Math.pow(1 + state.targetRate, yearsBetween(dp.date, ds));
+        }
+        ser.TGT.v.push([ymd, Math.round(t)]);
+        ser.CUM.v.push([ymd, cum]);
+        ser.FX.v.push([ymd, Math.round(f)]);
+        acct.push([ymd, val]);
+        ser.ACCTUSD.v.push([ymd, Math.round(val / (f > 0 ? f : 1))]);
+      } else {
+        let i = 0;
+        while (i < acct.length && Number(acct[i][0]) < ymd) i++;
+        if (acct[i] && Number(acct[i][0]) === ymd) {
+          acct[i][1] = val;
+          const f = priceAt("USDKRW", ds) || 1;
+          if (ser.ACCTUSD.v[i]) ser.ACCTUSD.v[i][1] = Math.round(val / f);
+        } else {
+          const f = priceAt("USDKRW", ds) || 1;
+          acct.splice(i, 0, [ymd, val]);
+          ser.ACCTUSD.v.splice(i, 0, [ymd, Math.round(val / f)]);
+        }
+      }
+    }
+    const endYmd = acct[acct.length - 1][0];
+    return Object.assign({}, base, { series: ser, end: isoOf(endYmd) });
+  }
+
+  function rebuildHistory() {
+    USER_PTS = userPointList();
+    // 월별 기록(#seed=)이 여러 점 있으면 그 기록을 바탕으로 다시 만들고,
+    // 아니면 공개 역사를 바탕으로 저장한 날짜만 얹는다.
+    const local = readHistStore();
+    if (local && local.acct.length >= 8) {
+      const b = buildLocalHist({ acct: local.acct });
+      if (b) HIST_BASE = b;
+    } else if (PUBLIC_HIST) {
+      HIST_BASE = PUBLIC_HIST;
+    }
+    HIST = mergeUserPoints(HIST_BASE || HIST, USER_PTS);
+    CHART.dirty = true;
+  }
+
+  /* 오늘(날짜) 기록 저장 — localStorage 의 HIST_KEY 에만 쓴다(공개 저장소에는 아무것도 보내지 않음) */
+  function saveUserRecord(dateStr, value) {
+    const ymd = ymdOf(dateStr);
+    const v = Math.round(Number(value));
+    if (!/^\d{8}$/.test(String(ymd))) return { ok: false, msg: "날짜를 골라 주세요." };
+    if (!(v > 0)) return { ok: false, msg: "평가액을 숫자로 넣어 주세요." };
+    let o = readHistStore();
+    if (!o) o = { start: HIST_START, end: "", acct: [] };
+    if (!Array.isArray(o.acct)) o.acct = [];
+    if (!Array.isArray(o.user)) o.user = [];
+    const i = o.acct.findIndex(function (r) { return Number(r[0]) === ymd; });
+    if (i >= 0) o.acct[i] = [ymd, v]; else o.acct.push([ymd, v]);
+    o.acct.sort(function (a, b) { return a[0] - b[0]; });
+    if (o.user.indexOf(ymd) < 0) o.user.push(ymd);
+    o.user.sort(function (a, b) { return a - b; });
+    o.end = isoOf(o.acct[o.acct.length - 1][0]);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(o)); }
+    catch (e) { return { ok: false, msg: "저장 공간을 쓰지 못했습니다." }; }
+    rebuildHistory();
+    const isLatest = HIST && HIST.end === isoOf(ymd);
+    if (isLatest) { state.currentValue = v; saveState(); }
+    setSliderToNow();
+    renderAll();
+    renderCodex();
+    return {
+      ok: true,
+      latest: isLatest,
+      msg: "저장했습니다 · " + ymLabel(isoOf(ymd)) + " " + wonText(v) +
+        (isLatest ? " · 현재 평가액도 함께 바꿨습니다" : " · 지난 날짜 기록으로 저장했습니다")
+    };
+  }
+
+  function deleteUserRecord(ymd) {
+    const o = readHistStore();
+    if (!o) return;
+    const k = Number(ymd);
+    const wasLatest = !!(HIST && HIST.end === isoOf(k));
+    o.acct = (o.acct || []).filter(function (r) { return Number(r[0]) !== k; });
+    o.user = (o.user || []).filter(function (x) { return Number(x) !== k; });
+    o.end = o.acct.length ? isoOf(o.acct[o.acct.length - 1][0]) : "";
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ }
+    rebuildHistory();
+    if (wasLatest) {
+      const arr = HIST && HIST.series.ACCT ? HIST.series.ACCT.v : [];
+      const lastV = arr.length ? arr[arr.length - 1][1] : NaN;
+      if (isFinite(lastV)) { state.currentValue = lastV; saveState(); }
+    }
+    setSliderToNow();
+    renderAll();
+    renderCodex();
+  }
+
+  function renderRecList() {
+    const host = $("recList");
+    if (!host) return;
+    const list = USER_PTS.slice(-6).reverse();
+    host.innerHTML = list.length ? list.map(function (row) {
+      return '<div class="rec-item"><span>' + isoOf(row[0]) + '</span><b>' + wonText(row[1]) + '</b>' +
+        '<button type="button" class="rec-del" data-ymd="' + row[0] + '" title="이 기록 삭제" aria-label="' +
+        isoOf(row[0]) + ' 기록 삭제">✕</button></div>';
+    }).join("") : '<div class="rec-empty">저장된 기록이 없습니다.</div>';
+    Array.prototype.forEach.call(host.querySelectorAll(".rec-del"), function (b) {
+      b.addEventListener("click", function () {
+        deleteUserRecord(Number(b.getAttribute("data-ymd")));
+        renderRecList();
+        $("recMsg").textContent = "기록을 삭제했습니다.";
+      });
+    });
   }
 
   function histAt(key, ds) {
@@ -753,6 +932,10 @@
         idxHost.style.display = "none";
       }
     }
+
+    /* 그래프도 같은 위치를 가리킨다 */
+    if (CHART.dirty) { chartBuild(); CHART.dirty = false; }
+    drawChart();
   }
 
   function renderStrip(d) {
@@ -784,6 +967,327 @@
     });
   }
 
+  /* =======================================================================
+     자산·지수 흐름 그래프 — 2021년 투자 시작 → 지금(저장한 날짜까지)
+     내 자산은 굵은 금빛, 다우·S&P500·나스닥100은 가는 색선
+     ======================================================================= */
+  const CHART = { data: null, dirty: true, leg: [], canvas: null };
+
+  function ymdToMs(ymd) {
+    const t = String(ymd);
+    return Date.UTC(Number(t.slice(0, 4)), Number(t.slice(4, 6)) - 1, Number(t.slice(6, 8)));
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return m * p;
+  }
+  function usdFactor() {
+    const f = Number(derived.fxNow);
+    return (state.ccy === "USD" && f > 0) ? 1 / f : 1;
+  }
+  function axisMoney(v) {
+    if (!isFinite(v)) return "";
+    if (state.ccy === "USD") {
+      if (Math.abs(v) >= 1e6) return "$" + (v / 1e6).toFixed(1) + "M";
+      if (Math.abs(v) >= 1e3) return "$" + Math.round(v / 1e3) + "k";
+      return "$" + Math.round(v);
+    }
+    if (Math.abs(v) >= 1e8) {
+      const e = v / 1e8;
+      return (e >= 10 ? Math.round(e) : e.toFixed(1)) + "억";
+    }
+    if (Math.abs(v) >= 1e4) return Math.round(v / 1e4) + "만";
+    return nf(Math.round(v));
+  }
+  function chartValText(v) {
+    return state.ccy === "USD" ? usdText(v) : wonText(v);
+  }
+  function chartValAt(pts, ms) {
+    if (!pts.length) return NaN;
+    if (ms <= pts[0][0]) return pts[0][1];
+    if (ms >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+    let lo = 0, hi = pts.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (pts[mid][0] <= ms) lo = mid + 1; else hi = mid - 1;
+    }
+    return pts[Math.max(0, hi)][1];
+  }
+
+  function chartBuild() {
+    const host = $("chLegend");
+    const s = HIST && HIST.series;
+    if (!s || !s.ACCT || !s.ACCT.v.length) { CHART.data = null; return; }
+    const k = usdFactor();
+    const defs = [
+      { key: "ACCT", name: "내 자산", color: "#f2c66c", width: 3.6, mine: true },
+      { key: "DJI", name: "다우지수", color: "#6ea8e8", width: 1.8 },
+      { key: "SPX", name: "S&P 500", color: "#a98bf0", width: 1.8 },
+      { key: "NDX", name: "나스닥 100", color: "#49d2c4", width: 1.8 },
+    ];
+    let x0 = Infinity, x1 = -Infinity, yMax = 0;
+    const ser = defs.map(function (def) {
+      const src = (s[def.key] && s[def.key].v) ? s[def.key].v : [];
+      const pts = [];
+      for (let i = 0; i < src.length; i++) {
+        const t = ymdToMs(src[i][0]);
+        const v = Number(src[i][1]) * k;
+        if (!isFinite(t) || !isFinite(v)) continue;
+        if (t < x0) x0 = t;
+        if (t > x1) x1 = t;
+        if (v > yMax) yMax = v;
+        pts.push([t, v]);
+      }
+      return { key: def.key, name: def.name, color: def.color, width: def.width, mine: !!def.mine, pts: pts };
+    });
+    if (!isFinite(x0) || !isFinite(x1) || !ser[0].pts.length) { CHART.data = null; return; }
+    CHART.data = { ser: ser, x0: x0, x1: x1, yMax: niceMax(yMax * 1.06) || 1, k: k };
+    if (host) {
+      host.innerHTML = ser.map(function (s2, i) {
+        return '<div class="ch-item' + (s2.mine ? " mine" : "") + '">' +
+          '<i style="background:' + s2.color + '"></i><span>' + s2.name + '</span><b data-i="' + i + '">—</b></div>';
+      }).join("");
+      CHART.leg = Array.prototype.map.call(host.querySelectorAll(".ch-item b"), function (b) { return b; });
+    }
+    if ($("chRange")) {
+      const endYmd = s.ACCT.v[s.ACCT.v.length - 1][0];
+      $("chRange").textContent = "2021년 투자 시작 → " + ymLabel(isoOf(endYmd));
+    }
+  }
+
+  /* 지금 보고 있는 날짜(타임머신 위치) — 그래프 세로선이 이 날짜를 가리킨다 */
+  function cursorInfo() {
+    const d = derived;
+    const nowPos = Number(d.nowPos) || 0;
+    const pos = Math.max(0, Math.min(25, Number(state.tmPos == null ? nowPos : state.tmPos)));
+    const isPast = pos < nowPos - 0.049;
+    const date = isPast ? histDate(dateAtPos(pos)) : (HIST && HIST.end ? HIST.end : d.today);
+    return { pos: pos, nowPos: nowPos, isPast: isPast, date: date };
+  }
+
+  function drawChart() {
+    const el = $("cvChart");
+    if (!el) return;
+    const wrap = el.parentNode;
+    const w = wrap ? wrap.clientWidth : 0;
+    const h = wrap ? wrap.clientHeight : 0;
+    if (!w || !h) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+      el.width = Math.round(w * dpr);
+      el.height = Math.round(h * dpr);
+    }
+    const ctx = el.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const D = CHART.data;
+    if (!D) return;
+
+    const padL = w < 520 ? 44 : 58, padR = 12, padT = 14, padB = 22;
+    const pw = Math.max(10, w - padL - padR);
+    const ph = Math.max(10, h - padT - padB);
+    const X = function (t) { return padL + ((t - D.x0) / (D.x1 - D.x0 || 1)) * pw; };
+    const Y = function (v) { return padT + ph - (Math.max(0, Math.min(D.yMax, v)) / (D.yMax || 1)) * ph; };
+    const info = cursorInfo();
+    const cms = Math.max(D.x0, Math.min(D.x1, Date.parse(info.date + "T00:00:00Z")));
+    const cx = X(cms);
+
+    ctx.font = "10px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 4; i++) {
+      const v = (D.yMax * i) / 4;
+      const y = Y(v);
+      ctx.strokeStyle = i === 0 ? "rgba(150,180,210,.26)" : "rgba(150,180,210,.10)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+      ctx.fillStyle = "rgba(147,166,191,.85)";
+      ctx.fillText(axisMoney(v), padL - 7, y);
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const yA = new Date(D.x0).getUTCFullYear();
+    const yB = new Date(D.x1).getUTCFullYear();
+    for (let yv = yA; yv <= yB; yv++) {
+      const t = Date.UTC(yv, 0, 1);
+      if (t < D.x0 || t > D.x1) continue;
+      const x = X(t);
+      ctx.strokeStyle = "rgba(150,180,210,.07)";
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+      ctx.fillStyle = "rgba(147,166,191,.7)";
+      ctx.fillText(String(yv), x, padT + ph + 6);
+    }
+
+    /* 커서까지만 그린다 — 시뮬레이션 때 2021년부터 차오르는 효과 */
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT - 8, Math.max(0, cx - padL), ph + 16);
+    ctx.clip();
+
+    for (let i = 1; i < D.ser.length; i++) {
+      const s2 = D.ser[i];
+      if (s2.pts.length < 2) continue;
+      ctx.beginPath();
+      for (let j = 0; j < s2.pts.length; j++) {
+        const x = X(s2.pts[j][0]), y = Y(s2.pts[j][1]);
+        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.globalAlpha = 0.92;
+      ctx.strokeStyle = s2.color;
+      ctx.lineWidth = s2.width;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    const mine = D.ser[0];
+    if (mine.pts.length) {
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+      grad.addColorStop(0, "rgba(242,198,108,.30)");
+      grad.addColorStop(0.55, "rgba(242,198,108,.10)");
+      grad.addColorStop(1, "rgba(242,198,108,0)");
+      ctx.beginPath();
+      ctx.moveTo(X(mine.pts[0][0]), Y(0));
+      for (let j = 0; j < mine.pts.length; j++) ctx.lineTo(X(mine.pts[j][0]), Y(mine.pts[j][1]));
+      ctx.lineTo(X(mine.pts[mine.pts.length - 1][0]), Y(0));
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      for (let j = 0; j < mine.pts.length; j++) {
+        const x = X(mine.pts[j][0]), y = Y(mine.pts[j][1]);
+        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.shadowColor = "rgba(242,198,108,.55)";
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = "#f2c66c";
+      ctx.lineWidth = mine.width;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+
+    /* 세로 시간 커서 · 지점 점 · 범례 값 */
+    ctx.strokeStyle = "rgba(255,240,205,.5)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < D.ser.length; i++) {
+      const s2 = D.ser[i];
+      const v = chartValAt(s2.pts, cms);
+      if (!isFinite(v)) { if (CHART.leg[i]) CHART.leg[i].textContent = "—"; continue; }
+      const y = Y(v);
+      ctx.beginPath();
+      if (s2.mine) {
+        ctx.fillStyle = "#ffe7b4";
+        ctx.shadowColor = "rgba(242,198,108,.9)";
+        ctx.shadowBlur = 10;
+        ctx.arc(cx, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = s2.color;
+        ctx.arc(cx, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (CHART.leg[i]) CHART.leg[i].textContent = chartValText(v);
+    }
+
+    ctx.font = "10px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    ctx.fillStyle = "rgba(233,240,249,.92)";
+    ctx.textBaseline = "top";
+    const right = cx > padL + pw * 0.72;
+    ctx.textAlign = right ? "right" : "left";
+    ctx.fillText(ymLabel(info.date), cx + (right ? -6 : 6), padT - 12);
+
+    if ($("chFoot")) {
+      $("chFoot").textContent = (info.isPast ? "타임머신 위치" : "지금") + " · " + ymLabel(info.date) +
+        " · 세로선은 타임머신과 함께 움직입니다.";
+    }
+  }
+
+  /* =======================================================================
+     시뮬레이션 — 2021년 투자 시작에서 지금까지 문명과 그래프를 함께 재생
+     ======================================================================= */
+  let sim = { on: false, paused: false, raf: 0, t0: 0, dur: 12000, from: 0, to: 0, base: null, last: 0 };
+
+  function simLabel() {
+    const b = $("tmPlay");
+    if (!b) return;
+    if (sim.on) { b.textContent = "⏸ 일시정지"; b.classList.add("on"); }
+    else if (sim.paused) { b.textContent = "▶ 이어서"; b.classList.remove("on"); }
+    else { b.textContent = "▶ 시뮬레이션"; b.classList.remove("on"); }
+    b.setAttribute("aria-label", sim.on ? "시뮬레이션 일시정지" : "2021년 투자 시작부터 지금까지 문명과 그래프를 재생");
+  }
+  function simStop(keepPause) {
+    if (sim.raf) cancelAnimationFrame(sim.raf);
+    sim.raf = 0;
+    sim.on = false;
+    sim.paused = !!keepPause;
+    simLabel();
+  }
+  function simStart(fromPos) {
+    const d = compute();
+    if (!HIST || !(d.nowPos > 0.05)) return;
+    sim.base = d;
+    sim.to = d.nowPos;
+    sim.from = Math.max(0, Math.min(d.nowPos, Number(fromPos) || 0));
+    const remaining = Math.max(0.02, sim.to - sim.from);
+    sim.dur = Math.max(1200, 12000 * (remaining / sim.to));
+    sim.t0 = performance.now();
+    sim.last = 0;
+    sim.on = true;
+    sim.paused = false;
+    state.tmPos = sim.from;
+    const sEl = $("tmSlider");
+    if (sEl) sEl.value = String(sim.from);
+    renderArena(d);
+    simLabel();
+    sim.raf = requestAnimationFrame(simTick);
+  }
+  function simTick(now) {
+    if (!sim.on) return;
+    if (now - sim.last < 28) { sim.raf = requestAnimationFrame(simTick); return; }
+    sim.last = now;
+    const t = Math.min(1, (now - sim.t0) / sim.dur);
+    const pos = sim.from + (sim.to - sim.from) * t;
+    state.tmPos = pos;
+    const sEl = $("tmSlider");
+    if (sEl) sEl.value = String(pos);
+    renderArena(sim.base);
+    if (t >= 1) {
+      sim.on = false;
+      sim.raf = 0;
+      sim.paused = false;
+      state.tmPos = sim.to;
+      if (sEl) sEl.value = String(sim.to);
+      renderArena(sim.base);
+      simLabel();
+      const b = $("tmPlay");
+      if (b) b.textContent = "▶ 다시 재생";
+      return;
+    }
+    sim.raf = requestAnimationFrame(simTick);
+  }
+  function simToggle() {
+    if (sim.on) { simStop(true); return; }
+    const d = compute();
+    const nowPos = d.nowPos;
+    const cur = Number(state.tmPos);
+    if (sim.paused && isFinite(cur) && cur > 0.02 && cur < nowPos - 0.05) simStart(cur);
+    else simStart(0);
+  }
+
   function setBenchmark(key) {
     state.benchmark = key;
     saveState();
@@ -796,6 +1300,7 @@
   function renderAll() {
     const d = compute();
     renderHero(d);
+    CHART.dirty = true;
     renderArena(d);
     renderStrip(d);
     window.__app = { state: d.state || state, derived: d };
@@ -881,6 +1386,11 @@
     $("wrapGoalAmount").hidden = draft.goalMode !== "amount";
     $("wrapGoalMult").hidden = draft.goalMode !== "mult";
     $("csvMsg").textContent = "";
+    $("inRecDate").value = todayIso();
+    $("inRecValue").value = "";
+    $("recMsg").textContent = "날짜를 고르고 그날의 평가액을 넣으면 그래프에 기록됩니다.";
+    USER_PTS = userPointList();
+    renderRecList();
     renderDepositRows();
     $("dlgSettings").showModal();
   }
@@ -985,9 +1495,12 @@
     $("ccyUSD").addEventListener("click", () => { state.ccy = "USD"; saveState(); syncCcy(); renderAll(); });
 
     $("tmSlider").addEventListener("input", (e) => {
+      // 슬라이더를 직접 만지면 시뮬레이션은 멈춘다
+      if (sim.on || sim.paused) simStop(false);
       state.tmPos = Number(e.target.value);
       renderArena(compute());
     });
+    $("tmPlay").addEventListener("click", simToggle);
     Array.prototype.forEach.call($("tmMode").children, (b) => {
       b.addEventListener("click", () => {
         state.tmMode = b.getAttribute("data-m");
@@ -998,6 +1511,20 @@
     });
 
     $("btnSettings").addEventListener("click", openSettings);
+    $("btnRecSave").addEventListener("click", () => {
+      const res = saveUserRecord($("inRecDate").value || todayIso(), parseNum($("inRecValue").value));
+      $("recMsg").textContent = res.msg;
+      if (res.ok) {
+        $("inRecValue").value = "";
+        if (draft) draft.currentValue = state.currentValue;
+        $("inValue").value = nf(state.currentValue);
+        renderRecList();
+      }
+    });
+    $("inRecValue").addEventListener("input", () => {
+      const v = $("inRecValue").value.replace(/[^0-9]/g, "");
+      $("inRecValue").value = v ? nf(Number(v)) : "";
+    });
     $("btnAddDeposit").addEventListener("click", () => {
       const lastD = draft.deposits[draft.deposits.length - 1];
       draft.deposits.push({ date: lastD ? lastD.date : "2021-01-01", amount: 0 });
@@ -1049,7 +1576,10 @@
     });
     $("btnCodexClose").addEventListener("click", () => $("dlgCodex").close());
 
-    window.addEventListener("resize", () => { /* 캔버스는 render에서 자동 조정 */ });
+    window.addEventListener("resize", () => {
+      /* 장면 캔버스는 render에서 자동 조정, 그래프는 다시 그린다 */
+      if (HIST) { chartBuild(); drawChart(); }
+    });
   }
 
   function syncCcy() {
@@ -1101,6 +1631,8 @@
       $("footDate").textContent = DATA.last_trading_day;
       dataNote = "내장 데이터";
       HIST = (window.__ACCT_DATA && window.__ACCT_DATA.series) ? window.__ACCT_DATA : HIST;
+      HIST_BASE = HIST;
+      rebuildHistory();
       setSliderToNow();
       renderAll();
       return;
@@ -1131,8 +1663,11 @@
         });
 
     Promise.all([loadMarket, loadHist]).then((res) => {
+      PUBLIC_HIST = (res[1] && res[1].series) ? res[1] : null;
       const local = readLocalHist();
-      const built = local ? buildLocalHist(local) : null;
+      // #seed= 나 저장 기록이 월별 역사(여러 점)를 갖고 있을 때만 그 역사로 다시 만든다.
+      // 날짜 몇 개만 저장된 경우에는 공개 역사 위에 점만 얹는다(긴 곡선을 잃지 않게).
+      const built = (local && local.acct.length >= 8) ? buildLocalHist(local) : null;
       if (built && built.series.ACCT && built.series.ACCT.v.length) {
         HIST = built;
         console.info("[자산문명] 저장된 계좌 기록 사용:", built.start, "~", built.end);
@@ -1140,6 +1675,9 @@
         HIST = res[1];
         console.info("[자산문명] 계좌 역사 로드:", HIST.start, "~", HIST.end);
       }
+      HIST_BASE = HIST;
+      rebuildHistory();
+      if (USER_PTS.length) console.info("[자산문명] 직접 저장한 기록:", USER_PTS.length, "건");
       setSliderToNow();
       renderAll();
     });
@@ -1169,6 +1707,28 @@
     get hist() {
       return HIST ? { local: !!HIST.local, start: HIST.start, end: HIST.end,
         n: (HIST.series && HIST.series.ACCT && HIST.series.ACCT.v) ? HIST.series.ACCT.v.length : 0 } : null;
+    },
+    // 그래프 검증 — 계열별 점 수, 커서 날짜, 범례 값
+    get chart() {
+      if (!CHART.data) return null;
+      const info = cursorInfo();
+      return {
+        series: CHART.data.ser.map(function (s) { return s.key + ":" + s.pts.length; }),
+        cursor: info.date,
+        legend: CHART.leg.map(function (b) { return b.textContent; }),
+        w: $("cvChart") ? $("cvChart").width : 0,
+        h: $("cvChart") ? $("cvChart").height : 0,
+      };
+    },
+    sim: () => ({ on: sim.on, paused: sim.paused, pos: state.tmPos, nowPos: derived.nowPos,
+      stage: sceneMine ? sceneMine.stage : null, rivalStage: sceneRival ? sceneRival.stage : null }),
+    play: () => simToggle(),
+    record: (d, v) => saveUserRecord(d, v),
+    delRecord: (d) => { deleteUserRecord(ymdOf(d)); if ($("recList")) renderRecList(); },
+    get userPts() { return USER_PTS.slice(); },
+    get store() {
+      const o = readHistStore();
+      return o ? { end: o.end, n: o.acct.length, user: (o.user || []).slice() } : null;
     },
     get rival() {
       return sceneRival ? {

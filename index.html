@@ -6,16 +6,16 @@
 <title>자산 문명 — 18단계 문명으로 보는 내 자산</title>
 <meta name="description" content="내 자산이 문명이라면 지금 몇 단계일까? 다우·S&amp;P500·나스닥100과 헥사곤 디오라마로 비교하는 자산 문명 게임." />
 <meta name="theme-color" content="#0b1524" />
-<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795853920" />
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795853920" />
-<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795853920" />
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795853920" />
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795902268" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795902268" />
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795902268" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795902268" />
 <link rel="manifest" href="./manifest-v2.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="자산문명" />
-<link rel="stylesheet" href="styles.css?v=assetciv-1795853920" />
+<link rel="stylesheet" href="styles.css?v=assetciv-1795902268" />
 </head>
 <body>
 
@@ -112,13 +112,26 @@
   <!-- 요약 스트립 -->
   <section class="strip" id="strip"></section>
 
+  <!-- 자산·지수 흐름 그래프 -->
+  <section class="chartcard" id="chartCard">
+    <div class="ch-head">
+      <h2>📈 자산 · 지수 흐름 <span class="ch-sub" id="chRange">2021년 투자 시작 → 지금</span></h2>
+      <div class="ch-legend" id="chLegend"></div>
+    </div>
+    <div class="ch-wrap"><canvas id="cvChart" aria-label="내 자산과 다우지수·S&P500·나스닥100의 2021년부터 지금까지 흐름"></canvas></div>
+    <div class="ch-foot" id="chFoot">타임머신을 움직이면 이 그래프의 세로선도 함께 움직입니다.</div>
+  </section>
+
   <!-- 타임머신 -->
   <section class="tm">
     <div class="tm-head">
       <h2>⏳ 타임머신 <span class="tm-year" id="tmYear">지금 · 2026년</span><span class="tm-inv" id="tmInvYear">(2021년~ 6년차)</span></h2>
-      <div class="tm-mode" id="tmMode">
-        <button data-m="target" class="on">목표 연이율</button>
-        <button data-m="real">실현 수익률</button>
+      <div class="tm-tools">
+        <div class="tm-mode" id="tmMode">
+          <button data-m="target" class="on">목표 연이율</button>
+          <button data-m="real">실현 수익률</button>
+        </div>
+        <button id="tmPlay" class="btn play" aria-label="2021년 투자 시작부터 지금까지 문명과 그래프를 재생">▶ 시뮬레이션</button>
       </div>
     </div>
     <div class="tm-rail">
@@ -152,6 +165,17 @@
     <div class="field">
       <label>현재 총 평가액 (원)</label>
       <input id="inValue" type="text" inputmode="numeric" />
+    </div>
+
+    <div class="rec">
+      <label>날짜별 평가액 기록 <span class="hint">이 브라우저에만 저장 · 그래프에 점으로 남습니다</span></label>
+      <div class="rec-row">
+        <input id="inRecDate" type="date" aria-label="기록 날짜" />
+        <input id="inRecValue" type="text" inputmode="numeric" placeholder="그날의 평가액 (원)" aria-label="기록할 평가액" />
+        <button type="button" class="btn small primary" id="btnRecSave">기록 저장</button>
+      </div>
+      <div class="hint" id="recMsg">날짜를 고르고 그날의 평가액을 넣으면 그래프에 기록됩니다.</div>
+      <div class="reclist" id="recList"></div>
     </div>
 
     <div class="field-row">
@@ -218,8 +242,8 @@
   </div>
 </dialog>
 
-<script src="js/diorama.js?v=assetciv-1795853920"></script>
-<script src="js/app.js?v=assetciv-1795853920"></script>
+<script src="js/diorama.js?v=assetciv-1795902268"></script>
+<script src="js/app.js?v=assetciv-1795902268"></script>
 <script>
   // PWA: 서비스 워커 등록 (오프라인 실행 · 홈 화면 설치)
   if ("serviceWorker" in navigator) {

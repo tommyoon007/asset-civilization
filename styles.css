@@ -269,8 +269,48 @@ body::before {
 .strip-card .neg { color: #ff9c8b; font-weight: 700; }
 .strip-card .lead { margin-left: auto; font-size: 9.5px; color: var(--gold); letter-spacing: .1em; white-space: nowrap; }
 
+/* ---------- 자산·지수 흐름 그래프 ---------- */
+.chartcard {
+  position: relative;
+  background: linear-gradient(180deg, rgba(26, 39, 58, .78), rgba(14, 23, 37, .82));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .07);
+  padding: 16px 18px 12px;
+  margin-bottom: 16px;
+}
+.ch-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px 16px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.ch-head h2 {
+  margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600;
+  letter-spacing: .04em; color: #f3e7cf;
+}
+.ch-sub { font-size: 11px; color: var(--gold); letter-spacing: .08em; margin-left: 6px; font-family: var(--sans); }
+.ch-legend { display: flex; align-items: center; gap: 5px 14px; flex-wrap: wrap; }
+.ch-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.ch-item i { width: 14px; height: 3px; border-radius: 99px; display: inline-block; opacity: .95; }
+.ch-item b { font-weight: 700; font-variant-numeric: tabular-nums; color: #d7e2f0; }
+.ch-item.mine { color: #f3d79a; }
+.ch-item.mine b { color: #ffe9b8; font-size: 13px; }
+.ch-item.mine i { width: 18px; height: 4px; box-shadow: 0 0 10px rgba(242, 198, 108, .75); }
+.ch-wrap { position: relative; width: 100%; height: clamp(190px, 25vw, 288px); }
+.ch-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ch-foot { font-size: 10.5px; color: var(--muted); margin-top: 6px; letter-spacing: .02em; }
+
 /* ---------- 타임머신 ---------- */
 .tm { padding: 18px 20px 16px; margin-bottom: 16px; }
+.tm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-tools .tm-mode { flex-wrap: nowrap; }
+.btn.play {
+  background: linear-gradient(180deg, #f0cd88, #c89441);
+  color: #241a08; font-weight: 800; border-color: rgba(255, 255, 255, .3);
+  box-shadow: 0 8px 22px rgba(200, 148, 65, .3);
+  padding: 9px 15px; white-space: nowrap;
+}
+.btn.play:hover { background: linear-gradient(180deg, #ffe0a2, #d9a44d); }
+.btn.play.on { background: linear-gradient(180deg, #ffe0a2, #d9a44d); }
 .tm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .tm-head h2 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #f3e7cf; }
 .tm-year { font-size: 11.5px; color: var(--gold); letter-spacing: .1em; margin-left: 6px; }
@@ -355,6 +395,35 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
 }
 .field input:focus, .field select:focus, textarea:focus { outline: none; border-color: rgba(237,194,115,.6); box-shadow: 0 0 0 3px rgba(237,194,115,.12); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* 날짜별 평가액 기록 */
+.rec {
+  margin: 0 0 14px; padding: 12px 12px 10px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255, 255, 255, .028);
+}
+.rec > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 7px; letter-spacing: .04em; }
+.rec-row { display: grid; grid-template-columns: 1.05fr 1.25fr auto; gap: 6px; align-items: center; }
+.rec-row input {
+  width: 100%; min-width: 0; padding: 8px 10px; font-size: 13px;
+  background: rgba(8, 15, 26, .8); color: var(--txt);
+  border: 1px solid var(--line2); border-radius: 10px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums;
+}
+.rec-row input:focus { outline: none; border-color: rgba(237, 194, 115, .6); box-shadow: 0 0 0 3px rgba(237, 194, 115, .12); }
+.rec .hint { display: block; margin-top: 6px; }
+.reclist { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 150px; overflow: auto; }
+.rec-item {
+  display: grid; grid-template-columns: 1fr auto 30px; align-items: center; gap: 8px;
+  font-size: 11.5px; color: #c7d6e8; background: rgba(8, 15, 26, .55);
+  border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px;
+}
+.rec-item b { font-weight: 700; font-variant-numeric: tabular-nums; color: #f4e8cf; }
+.rec-del {
+  background: rgba(231, 115, 95, .12); border: 1px solid rgba(231, 115, 95, .3);
+  color: #ffb0a2; border-radius: 7px; height: 24px; cursor: pointer; font-size: 11px;
+}
+.rec-empty { font-size: 11px; color: #7f92ab; }
+
 .deposits { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow: auto; padding-right: 2px; }
 .dep-row { display: grid; grid-template-columns: 1.1fr 1.4fr 34px; gap: 6px; align-items: center; }
 .dep-row input { padding: 8px 10px; font-size: 13px; }
@@ -430,6 +499,12 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .cmp-head { justify-content: center; }
   .tabs button, .ccy button { padding: 7px 9px; font-size: 11px; }
   .amount { font-size: 31px; }
+  .rec-row { grid-template-columns: 1fr 1fr; }
+  .rec-row .btn { grid-column: 1 / -1; }
+  .ch-head h2 { font-size: 15.5px; }
+  .ch-legend { gap: 4px 10px; }
+  .ch-item { font-size: 10.5px; }
+  .ch-item.mine b { font-size: 12px; }
 }
 
 @media (min-width: 1500px) {
