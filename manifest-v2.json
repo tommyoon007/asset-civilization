@@ -1,0 +1,29 @@
+{
+  "name": "자산 문명 — 18단계 문명으로 보는 내 자산",
+  "short_name": "자산문명",
+  "description": "내 자산이 문명이라면 지금 몇 단계일까? 다우지수·S&P500·나스닥100과 헥사곤 디오라마로 비교하는 자산 문명 앱.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/asset-civilization/",
+  "scope": "/asset-civilization/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#070d17",
+  "theme_color": "#0b1524",
+  "categories": ["finance", "utilities", "lifestyle"],
+  "icons": [
+    { "src": "./icon-castle-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-castle-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-castle-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "문명 도감",
+      "short_name": "도감",
+      "description": "1~18단계 문명 미리보기",
+      "url": "/asset-civilization/?codex=1",
+      "icons": [{ "src": "./icon-castle-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>자산 문명 · 화면 크기 미리보기</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  html, body { margin: 0; background: #0a0f18; }
+  body { display: flex; justify-content: center; padding: 16px; }
+  iframe {
+    width: 390px; height: 844px; border: 0;
+    border-radius: 18px; background: #070d17;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+  .hint { position: fixed; left: 8px; bottom: 8px; color: #445; font: 11px system-ui; }
+</style>
+</head>
+<body>
+<!-- 사용법: preview.html?w=390&h=1900  (기본 390 x 844) -->
+<iframe id="f" src="index.html" title="자산 문명 미리보기"></iframe>
+<p class="hint">preview.html?w=390&amp;h=1900</p>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var f = document.getElementById("f");
+    if (q.get("w")) f.style.width = q.get("w") + "px";
+    if (q.get("h")) f.style.height = q.get("h") + "px";
+  })();
+</script>
+</body>
+</html>
