@@ -292,9 +292,9 @@ body::before {
 .ch-item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
 .ch-item i { width: 14px; height: 3px; border-radius: 99px; display: inline-block; opacity: .95; }
 .ch-item b { font-weight: 700; font-variant-numeric: tabular-nums; color: #d7e2f0; }
-.ch-item.mine { color: #f3d79a; }
-.ch-item.mine b { color: #ffe9b8; font-size: 13px; }
-.ch-item.mine i { width: 18px; height: 4px; box-shadow: 0 0 10px rgba(242, 198, 108, .75); }
+.ch-item.mine { color: #ffe9b8; }
+.ch-item.mine b { color: #fff0c2; font-size: 13px; }
+.ch-item.mine i { box-shadow: none; }
 .ch-wrap { position: relative; width: 100%; height: clamp(190px, 25vw, 288px); }
 .ch-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ch-foot { font-size: 10.5px; color: var(--muted); margin-top: 6px; letter-spacing: .02em; }
