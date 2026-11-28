@@ -1106,10 +1106,10 @@
     // 네 계열(내 자산·다우·S&P500·나스닥100) 모두 같은 기준이라 서로 어긋나지 않는다.
     const usd = state.ccy === "USD";
     const defs = [
-      { key: "ACCT", name: "내 자산", color: "#f2c66c", width: 3.6, mine: true },
-      { key: "DJI", name: "다우지수", color: "#6ea8e8", width: 1.8 },
-      { key: "SPX", name: "S&P 500", color: "#a98bf0", width: 1.8 },
-      { key: "NDX", name: "나스닥 100", color: "#49d2c4", width: 1.8 },
+      { key: "ACCT", name: "내 자산", color: "#f7c96b", width: 2.4, mine: true },
+      { key: "DJI", name: "다우지수", color: "#6ea8e8", width: 1.2 },
+      { key: "SPX", name: "S&P 500", color: "#a98bf0", width: 1.2 },
+      { key: "NDX", name: "나스닥 100", color: "#49d2c4", width: 1.2 },
     ];
     let x0 = Infinity, x1 = -Infinity, yMax = 0;
     const ser = defs.map(function (def) {
@@ -1160,7 +1160,8 @@
     const w = wrap ? wrap.clientWidth : 0;
     const h = wrap ? wrap.clientHeight : 0;
     if (!w || !h) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    /* 폰의 3배 화면에서도 선이 또렷하게 — 2배까지만 쓰면 확대되어 흐려진다 */
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
       el.width = Math.round(w * dpr);
       el.height = Math.round(h * dpr);
@@ -1222,12 +1223,13 @@
         const x = X(s2.pts[j][0]), y = Y(s2.pts[j][1]);
         if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.globalAlpha = 0.92;
+      /* 얇은 선은 반투명으로 두면 더 흐려 보인다 — 색을 꽉 채워 또렷하게 */
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = s2.color;
       ctx.lineWidth = s2.width;
       ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       ctx.stroke();
-      ctx.globalAlpha = 1;
     }
 
     const mine = D.ser[0];
@@ -1251,12 +1253,11 @@
       }
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      ctx.shadowColor = "rgba(242,198,108,.55)";
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = "#f2c66c";
+      /* 넓게 번지던 금빛 번짐(글로우)은 끄고 선 자체를 또렷하게 */
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#f7c96b";
       ctx.lineWidth = mine.width;
       ctx.stroke();
-      ctx.shadowBlur = 0;
     }
     ctx.restore();
 
@@ -1276,13 +1277,13 @@
       if (s2.mine) {
         ctx.fillStyle = "#ffe7b4";
         ctx.shadowColor = "rgba(242,198,108,.9)";
-        ctx.shadowBlur = 10;
-        ctx.arc(cx, y, 4.5, 0, Math.PI * 2);
+        ctx.shadowBlur = 4;
+        ctx.arc(cx, y, 4, 0, Math.PI * 2);
         ctx.fill();
         ctx.shadowBlur = 0;
       } else {
         ctx.fillStyle = s2.color;
-        ctx.arc(cx, y, 3, 0, Math.PI * 2);
+        ctx.arc(cx, y, 2.6, 0, Math.PI * 2);
         ctx.fill();
       }
       if (CHART.leg[i]) CHART.leg[i].textContent = chartValText(v);
