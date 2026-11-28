@@ -263,8 +263,26 @@
     if (!isFinite(v)) return "—";
     return "$" + nf(Math.round(v));
   }
+  /* 그 날짜의 원/달러 — 달러 보기에서 그래프·카드·타임머신이 같은 기준을 쓰게 한다 */
+  function fxAt(ds) {
+    if (ds) {
+      const p = Number(priceAt("USDKRW", ds));        // 시세 원본(소수점 그대로)
+      if (isFinite(p) && p > 0) return p;
+      const f = Number(histAt("FX", ds));             // 기록에 저장된 환율(정수 반올림)
+      if (isFinite(f) && f > 0) return f;
+    }
+    const now = Number(derived.fxNow);
+    return (isFinite(now) && now > 0) ? now : 0;
+  }
+  /* 화면 통화로 표시 — ds 를 주면 그 날짜의 환율로 환산한다(그래프의 점과 같은 값) */
+  function moneyAt(vKrW, ds) {
+    if (!isFinite(vKrW)) return "—";
+    if (state.ccy !== "USD") return wonText(vKrW);
+    const f = fxAt(ds);
+    return usdText(vKrW / (f > 0 ? f : 1));
+  }
   function money(vKrW) {
-    return state.ccy === "USD" ? usdText(vKrW / derived.fxNow) : wonText(vKrW);
+    return moneyAt(vKrW, null);
   }
   function pct(v, digits) {
     if (!isFinite(v)) return "—";
@@ -496,9 +514,11 @@
     const rEl = $("myReturn");
     rEl.textContent = pct(d.myRet);
     rEl.className = "chip " + (d.myRet >= 0 ? "up" : "down");
-    $("myPrincipal").textContent = wonText(d.principal);
+    $("myPrincipal").textContent = money(d.principal);
     $("myCagr").textContent = isFinite(d.myXirr) ? "연 " + (d.myXirr * 100).toFixed(1) + "%" : "연 —";
-    $("myFx").textContent = usdText(d.usdNow);
+    // 반대 통화를 함께 보여 준다 — 원화 보기에서는 달러, 달러 보기에서는 원화
+    $("myFx").textContent = state.ccy === "USD" ? wonText(state.currentValue) : usdText(d.usdNow);
+    $("myFx").title = state.ccy === "USD" ? "원화로 환산한 금액" : "달러로 환산한 금액";
     if ($("myFxAvg")) {
       const fxA = Number(d.fxAvg);
       $("myFxAvg").textContent = isFinite(fxA) && fxA > 0 ? "환율 평단 " + nf(Math.round(fxA)) + "원" : "환율 평단 —";
@@ -522,12 +542,12 @@
     p = Math.max(0.02, Math.min(1, p));
     $("stageBar").style.width = (p * 100).toFixed(1) + "%";
     $("stageCap").textContent = hi
-      ? "다음 단계 " + ROMAN[d.myStage] + " → " + stageName(d.myStage + 1).ko + "까지 " + wonText(Math.max(0, hi - state.currentValue))
+      ? "다음 단계 " + ROMAN[d.myStage] + " → " + stageName(d.myStage + 1).ko + "까지 " + money(Math.max(0, hi - state.currentValue))
       : "최종 단계 " + stageName(18).ko + " · 문명 완성";
 
     $("factDate").textContent = d.today.replace(/-/g, ".");
     $("factFx").textContent = d.fxNow.toFixed(2);
-    $("factGoal").textContent = wonText(d.goal).replace("원", "");
+    $("factGoal").textContent = money(d.goal).replace("원", "");
     $("factPct").textContent = ((state.currentValue / d.goal) * 100).toFixed(1) + "%";
   }
 
@@ -554,52 +574,95 @@
     }
     return Math.max(0, hi);
   }
-  /* #seed= 로 저장한 월별 계좌 평가액 + 공개 시세로 타임머신용 계열을 다시 만든다 */
-  function readLocalHist() {
-    try {
-      const raw = localStorage.getItem(HIST_KEY);
-      if (!raw) return null;
-      const o = JSON.parse(raw);
-      return (o && Array.isArray(o.acct) && o.acct.length) ? o : null;
-    } catch (e) { return null; }
+  /* 월별 날짜 축 — 시작일 + 매월 말일 + 마지막 날(저장된 실기록이 없을 때 쓰는 눈금) */
+  function monthGrid(startDs, endDs) {
+    const out = [startDs];
+    let y = Number(startDs.slice(0, 4)), m = Number(startDs.slice(5, 7));
+    for (let guard = 0; guard < 400; guard++) {
+      const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);   // m월의 말일
+      if (last >= endDs) break;
+      if (last > out[out.length - 1]) out.push(last);
+      if (m === 12) { y += 1; m = 1; } else m += 1;
+    }
+    if (out[out.length - 1] !== endDs) out.push(endDs);
+    return out;
   }
 
+  /* 입출금 내역(내 자산)과 공개 시세로 그래프·타임머신 계열을 만든다.
+     local.acct(저장된 월별 실기록)가 있으면 그 평가액을 그대로 쓰고, 없으면
+     입출금 위에 지수 흐름을 얹어 마지막 값이 현재 평가액에 정확히 닿는 곡선을 만든다.
+     지수(DJI·SPX·NDX)는 언제나 이 기기의 입출금 내역으로 계산한다 — 그래서
+     그래프 범례·요약 카드·타임머신이 같은 숫자를 가리킨다. */
   function buildLocalHist(local) {
-    const rows = local.acct;
-    if (!rows.length || !DATA) return null;
-    const deps = (state.deposits || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (!DATA || !DATA.series) return null;
+    const rows = (local && Array.isArray(local.acct) && local.acct.length) ? local.acct : null;
+    const deps = (state.deposits || []).filter((d) => d && isFinite(Number(d.amount)) && d.date)
+      .slice().sort((a, b) => (a.date < b.date ? -1 : (a.date > b.date ? 1 : 0)));
+    if (!rows && !deps.length) return null;
+    let endDs = rows ? isoOf(rows[rows.length - 1][0]) : (DATA.last_trading_day || FALLBACK.last_trading_day);
+    if (!rows && deps.length && deps[deps.length - 1].date > endDs) endDs = deps[deps.length - 1].date;
+    const dates = rows
+      ? rows.map((r) => isoOf(r[0]))
+      : monthGrid(deps[0].date, endDs);
+    const est = !rows;
     const keys = ["DJI", "SPX", "NDX"];
-    const units = {};
-    keys.forEach((k) => {
-      let u = 0;
-      for (const d of deps) {
-        const f0 = priceAt("USDKRW", d.date), p0 = priceAt(k, d.date);
-        if (f0 > 0 && p0 > 0) u += (Number(d.amount) / f0) / p0;
-      }
-      units[k] = u;
-    });
     const ser = { ACCT: [], ACCTUSD: [], FX: [], CUM: [], DJI: [], SPX: [], NDX: [], TGT: [] };
-    let cum = 0, ci = 0, lastDs = "";
-    for (const row of rows) {
-      const ymd = String(row[0]);
-      const ds = ymd.slice(0, 4) + "-" + ymd.slice(4, 6) + "-" + ymd.slice(6, 8);
-      lastDs = ds;
-      while (ci < deps.length && deps[ci].date <= ds) { cum += Number(deps[ci].amount); ci++; }
-      const f = priceAt("USDKRW", ds);
-      ser.ACCT.push([row[0], row[1]]);
-      ser.ACCTUSD.push([row[0], Math.round(row[1] / f)]);
-      ser.FX.push([row[0], Math.round(f)]);
-      ser.CUM.push([row[0], cum]);
-      keys.forEach((k) => ser[k].push([row[0], Math.round(units[k] * priceAt(k, ds) * f)]));
-      let t = 0;
-      for (const d of deps) {
-        if (d.date <= ds) t += Number(d.amount) * Math.pow(1 + state.targetRate, yearsBetween(d.date, ds));
+    const units = { DJI: 0, SPX: 0, NDX: 0 };   // 그 날짜까지의 입출금만큼 산 지수 수량(누적)
+    const cumArr = [], mktArr = [];
+    let cum = 0, ci = 0;
+    for (let i = 0; i < dates.length; i++) {
+      const ds = dates[i];
+      while (ci < deps.length && String(deps[ci].date) <= ds) {
+        const dep = deps[ci];
+        const f0 = priceAt("USDKRW", dep.date);
+        cum += Number(dep.amount);
+        for (let ki = 0; ki < keys.length; ki++) {
+          const k = keys[ki], p0 = priceAt(k, dep.date);
+          if (f0 > 0 && p0 > 0) units[k] += (Number(dep.amount) / f0) / p0;
+        }
+        ci++;
       }
-      ser.TGT.push([row[0], Math.round(t)]);
+      const ymd = ymdOf(ds);
+      const f = priceAt("USDKRW", ds);
+      ser.FX.push([ymd, Math.round(f)]);
+      ser.CUM.push([ymd, Math.round(cum)]);
+      for (let ki = 0; ki < keys.length; ki++) {
+        const k = keys[ki];
+        ser[k].push([ymd, Math.round(units[k] * priceAt(k, ds) * f)]);
+      }
+      let t = 0;
+      for (let j = 0; j < deps.length; j++) {
+        if (String(deps[j].date) <= ds) t += Number(deps[j].amount) * Math.pow(1 + state.targetRate, yearsBetween(deps[j].date, ds));
+      }
+      ser.TGT.push([ymd, Math.round(t)]);
+      cumArr.push(Math.round(cum));
+      mktArr.push(ser.SPX[ser.SPX.length - 1][1]);
+    }
+    const endVal = Number(state.currentValue);
+    const endCum = cumArr.length ? cumArr[cumArr.length - 1] : 0;
+    const endMkt = mktArr.length ? mktArr[mktArr.length - 1] : 0;
+    const den = endMkt - endCum;
+    const alpha = (isFinite(endVal) && den) ? (endVal - endCum) / den : null;
+    for (let i = 0; i < dates.length; i++) {
+      const ymd = ymdOf(dates[i]);
+      let val;
+      if (rows) {
+        val = Math.round(Number(rows[i][1]));
+      } else {
+        // 입출금 위에 시장 흐름을 얹어, 마지막 점이 내 현재 평가액과 정확히 겹치게 한다
+        val = (alpha === null || !isFinite(alpha))
+          ? cumArr[i]
+          : cumArr[i] + alpha * (mktArr[i] - cumArr[i]);
+        if (i === dates.length - 1) val = endVal;
+        val = Math.max(0, Math.round(val));
+      }
+      ser.ACCT.push([ymd, val]);
+      const f = ser.FX[i][1] || 1;
+      ser.ACCTUSD.push([ymd, Math.round(val / f)]);
     }
     const label = { ACCT: "내 계좌(원)", ACCTUSD: "내 계좌(달러)", FX: "원/달러", CUM: "누적 순입금(원)",
       DJI: "다우지수", SPX: "S&P 500", NDX: "나스닥 100", TGT: "목표 연이율" };
-    const out = { local: true, start: seedDate(0), end: lastDs, series: {} };
+    const out = { local: !est, est: est, start: dates[0], end: endDs, series: {} };
     Object.keys(ser).forEach((k) => { out.series[k] = { label: label[k], v: ser[k] }; });
     return out;
   }
@@ -694,17 +757,36 @@
     return Object.assign({}, base, { series: ser, end: isoOf(endYmd) });
   }
 
+  /* 공개 예시 상태인가 — 입출금 1억(2021-01-01) · 평가액 1억 5,000만원일 때만
+     data/account_history.json(공개 예시 기록)을 쓴다. 실제 숫자가 들어 있으면
+     절대 공개 예시와 섞지 않고, 이 기기의 입출금 내역으로 다시 계산한다. */
+  function isExampleState() {
+    const deps = state.deposits || [];
+    if (deps.length !== 1) return false;
+    if (String(deps[0].date) !== "2021-01-01" || Number(deps[0].amount) !== 100000000) return false;
+    return Number(state.currentValue) === Number(DEFAULTS.currentValue);
+  }
+
+  /* 계좌 기록의 출처를 한 줄로 — 타임머신 안내 문구에 쓴다 */
+  function histSourceLabel() {
+    if (!HIST) return "예시 계좌 기록";
+    if (HIST.est) return "입출금 내역으로 계산한 기록";
+    return HIST.local ? "저장된 계좌 기록" : "예시 계좌 기록";
+  }
+
   function rebuildHistory() {
     USER_PTS = userPointList();
-    // 월별 기록(#seed=)이 여러 점 있으면 그 기록을 바탕으로 다시 만들고,
-    // 아니면 공개 역사를 바탕으로 저장한 날짜만 얹는다.
+    // 월별 실제 기록(#seed= · 직접 저장)이 있으면 그 값을 그대로 쓰고, 없으면
+    // 공개 예시(기본 상태일 때만) 또는 내 입출금 내역으로 계산한 기록을 쓴다.
     const local = readHistStore();
-    if (local && local.acct.length >= 8) {
-      const b = buildLocalHist({ acct: local.acct });
-      if (b) HIST_BASE = b;
-    } else if (PUBLIC_HIST) {
-      HIST_BASE = PUBLIC_HIST;
+    let base = null;
+    if (local && local.acct.length >= 8) base = buildLocalHist({ acct: local.acct });
+    if (!base && window.__ACCT_DATA && window.__ACCT_DATA.series && window.__ACCT_DATA.series.ACCT) {
+      base = window.__ACCT_DATA;
     }
+    if (!base && isExampleState() && PUBLIC_HIST) base = PUBLIC_HIST;
+    if (!base) base = buildLocalHist(null);
+    if (base) HIST_BASE = base;
     HIST = mergeUserPoints(HIST_BASE || HIST, USER_PTS);
     CHART.dirty = true;
   }
@@ -830,6 +912,9 @@
 
     const myStage = stageOf(myValue, d.th);
     const rvStage = stageOf(bValue, d.th);
+    // 화면 통화 표시 — 과거를 볼 때는 그 날짜의 원/달러로 환산해
+    // 그래프의 세로선 값과 정확히 같은 숫자가 되게 한다
+    const fmt = (v) => moneyAt(v, isPast ? shownDate : null);
     // 진행률을 먼저 넣어야 단계가 바뀔 때 그 진행률에 맞는 그림(-1/-2/-3)이 골라진다
     if (SE && SE.setProgress) {
       SE.setProgress(sceneMine, progOf(myValue, d.th, myStage));
@@ -843,10 +928,10 @@
 
     $("capMineName").textContent = mineName;
     $("capMineStage").textContent = myStage + "단계 · " + ROMAN[myStage - 1];
-    $("capMineAmt").textContent = money(myValue);
+    $("capMineAmt").textContent = fmt(myValue);
     $("capRivalName").textContent = rivalName;
     $("capRivalStage").textContent = rvStage + "단계 · " + ROMAN[rvStage - 1];
-    $("capRivalAmt").textContent = money(bValue);
+    $("capRivalAmt").textContent = fmt(bValue);
     $("rivalWho").textContent = b.icon + " " + b.name + (isPast ? " (당시)" : (pos - nowPos > 0.05 ? " (미래)" : ""));
 
     const diff = myValue - bValue;
@@ -863,42 +948,42 @@
       rvBadge.textContent = "WINNER"; rvBadge.className = "badge win";
     }
     const gapStage = myStage - rvStage;
-    $("vsGap").innerHTML = '<span class="gap-a">' + (diff >= 0 ? "+" : "−") + money(Math.abs(diff)) + "</span>" +
+    $("vsGap").innerHTML = '<span class="gap-a">' + (diff >= 0 ? "+" : "−") + fmt(Math.abs(diff)) + "</span>" +
       (gapStage ? '<span class="gap-s">' + (gapStage > 0 ? "+" : "−") + Math.abs(gapStage) + "단계</span>" : "");
 
     const names = { DJI: "다우지수", SPX: "S&P 500", NDX: "나스닥 100", TGT: "목표 연이율" };
     const whenLabel = isPast ? ymLabel(shownDate) + ", "
       : (pos - nowPos > 0.05 ? (2021 + Math.round(pos)) + "년, " : "지금 ");
     let vtext = whenLabel +
-      "내 문명은 <b>" + mineName + "</b> · " + money(myValue) + ", " +
-      names[state.benchmark] + " 문명은 <b>" + rivalName + "</b> · " + money(bValue) + ". " +
+      "내 문명은 <b>" + mineName + "</b> · " + fmt(myValue) + ", " +
+      names[state.benchmark] + " 문명은 <b>" + rivalName + "</b> · " + fmt(bValue) + ". " +
       (Math.abs(rel) < 0.004
         ? "두 문명이 같은 단계에서 <em>막상막하</em>입니다."
-        : "내 문명이 <b>" + money(Math.abs(diff)) + " " + (diff > 0 ? "앞서" : "뒤져") + "</b> 있습니다.");
+        : "내 문명이 <b>" + fmt(Math.abs(diff)) + " " + (diff > 0 ? "앞서" : "뒤져") + "</b> 있습니다.");
     if (!isPast && pos - nowPos < 0.05) {
       let bestKey = null, bestVal = -Infinity;
       ["DJI", "SPX", "NDX", "TGT"].forEach(function (k) {
         if (d.bench[k].krw > bestVal) { bestVal = d.bench[k].krw; bestKey = k; }
       });
-      if (bestKey) vtext += " 네 비교 중 가장 큰 문명은 <em>" + names[bestKey] + "(" + money(bestVal) + ")</em>입니다.";
+      if (bestKey) vtext += " 네 비교 중 가장 큰 문명은 <em>" + names[bestKey] + "(" + fmt(bestVal) + ")</em>입니다.";
     }
     $("verdict").innerHTML = vtext;
 
     /* 헤드 · 패널 */
     $("tmYear").textContent = sub;
     $("tmInvYear").textContent = "(2021년~ " + Math.round(pos) + "년차)";
-    $("tmMine").textContent = money(myValue);
+    $("tmMine").textContent = fmt(myValue);
     $("tmMineStage").textContent = myStage + "단계";
     $("tmMineLabel").textContent = isPast ? "내 계좌 (그날)" : "내 문명";
-    $("tmRival").textContent = money(bValue);
+    $("tmRival").textContent = fmt(bValue);
     $("tmRivalStage").textContent = rvStage + "단계";
     $("tmRivalLabel").textContent = b.name + (isPast ? " (그날)" : (pos - nowPos > 0.05 ? " (미래)" : ""));
 
     if (isPast) {
       const fxd = histAt("FX", shownDate);
       const cum = histAt("CUM", shownDate);
-      $("tmNote").textContent = ymLabel(shownDate) + " · " + (HIST && HIST.local ? "저장된 계좌 기록" : "예시 계좌 기록") + "과 그날 종가로 계산한 계좌 평가액 " +
-        money(myValue) + " (원/달러 " + nf(Math.round(fxd)) + "원 · 그때까지 순입금 " + wonText(cum) + ")";
+      $("tmNote").textContent = ymLabel(shownDate) + " · " + histSourceLabel() + "과 그날 종가로 계산한 계좌 평가액 " +
+        fmt(myValue) + " (원/달러 " + nf(Math.round(fxd)) + "원 · 그때까지 순입금 " + fmt(cum) + ")";
     } else {
       const yrs = Math.max(0, pos - nowPos);
       const futureYear = 2021 + Math.round(pos);
@@ -984,10 +1069,6 @@
     const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
     return m * p;
   }
-  function usdFactor() {
-    const f = Number(derived.fxNow);
-    return (state.ccy === "USD" && f > 0) ? 1 / f : 1;
-  }
   function axisMoney(v) {
     if (!isFinite(v)) return "";
     if (state.ccy === "USD") {
@@ -1021,7 +1102,9 @@
     const host = $("chLegend");
     const s = HIST && HIST.series;
     if (!s || !s.ACCT || !s.ACCT.v.length) { CHART.data = null; return; }
-    const k = usdFactor();
+    // 원화 보기는 그대로, 달러 보기는 그 날짜의 원/달러로 환산한다 —
+    // 네 계열(내 자산·다우·S&P500·나스닥100) 모두 같은 기준이라 서로 어긋나지 않는다.
+    const usd = state.ccy === "USD";
     const defs = [
       { key: "ACCT", name: "내 자산", color: "#f2c66c", width: 3.6, mine: true },
       { key: "DJI", name: "다우지수", color: "#6ea8e8", width: 1.8 },
@@ -1034,7 +1117,9 @@
       const pts = [];
       for (let i = 0; i < src.length; i++) {
         const t = ymdToMs(src[i][0]);
-        const v = Number(src[i][1]) * k;
+        const raw = Number(src[i][1]);
+        const f = usd ? fxAt(isoOf(src[i][0])) : 0;
+        const v = usd ? raw / (f > 0 ? f : 1) : raw;
         if (!isFinite(t) || !isFinite(v)) continue;
         if (t < x0) x0 = t;
         if (t > x1) x1 = t;
@@ -1044,7 +1129,7 @@
       return { key: def.key, name: def.name, color: def.color, width: def.width, mine: !!def.mine, pts: pts };
     });
     if (!isFinite(x0) || !isFinite(x1) || !ser[0].pts.length) { CHART.data = null; return; }
-    CHART.data = { ser: ser, x0: x0, x1: x1, yMax: niceMax(yMax * 1.06) || 1, k: k };
+    CHART.data = { ser: ser, x0: x0, x1: x1, yMax: niceMax(yMax * 1.06) || 1, usd: usd };
     if (host) {
       host.innerHTML = ser.map(function (s2, i) {
         return '<div class="ch-item' + (s2.mine ? " mine" : "") + '">' +
@@ -1219,7 +1304,9 @@
   /* =======================================================================
      시뮬레이션 — 2021년 투자 시작에서 지금까지 문명과 그래프를 함께 재생
      ======================================================================= */
-  let sim = { on: false, paused: false, raf: 0, t0: 0, dur: 12000, from: 0, to: 0, base: null, last: 0 };
+  // 재생 시간 — 2021년 → 지금까지 약 24초(단계와 곡선이 천천히 차오르게)
+  const SIM_DUR_MS = 24000;
+  let sim = { on: false, paused: false, raf: 0, t0: 0, dur: SIM_DUR_MS, from: 0, to: 0, base: null, last: 0 };
 
   function simLabel() {
     const b = $("tmPlay");
@@ -1243,7 +1330,7 @@
     sim.to = d.nowPos;
     sim.from = Math.max(0, Math.min(d.nowPos, Number(fromPos) || 0));
     const remaining = Math.max(0.02, sim.to - sim.from);
-    sim.dur = Math.max(1200, 12000 * (remaining / sim.to));
+    sim.dur = Math.max(1200, SIM_DUR_MS * (remaining / sim.to));
     sim.t0 = performance.now();
     sim.last = 0;
     sim.on = true;
@@ -1298,6 +1385,7 @@
   }
 
   function renderAll() {
+    rebuildHistory();          // 내역·평가액·저장 기록이 바뀌면 그래프 계열도 같이 맞춘다
     const d = compute();
     renderHero(d);
     CHART.dirty = true;
@@ -1440,8 +1528,9 @@
 
   /* ---------- 도감 ---------- */
   let codexBuilt = false;
+  let codexCcy = "";       // 도감에 그린 통화 — 달러/원화를 바꾸면 다시 그린다
   function buildCodex() {
-    if (codexBuilt) return;
+    if (codexBuilt && codexCcy === state.ccy) return;
     const grid = $("codexGrid");
     const d = derived;
     const html = STAGES.map((s, i) => {
@@ -1452,19 +1541,20 @@
         ' src="' + stageThumb(s.n) + '" />' +
         '<div class="meta"><div class="n">STAGE ' + s.n + ' · ' + ROMAN[i] + '</div>' +
         '<div class="t">' + s.ko + '</div>' +
-        '<div class="m">' + wonText(lo) + (hi ? " ~ " + wonText(hi) : " ~") + '</div>' +
+        '<div class="m">' + money(lo) + (hi ? " ~ " + money(hi) : " ~") + '</div>' +
         '<div class="m" style="color:#7f92ab">' + s.en + '</div></div></article>';
     }).join("");
     grid.innerHTML = html;
     codexBuilt = true;
+    codexCcy = state.ccy;
   }
 
   function renderCodex() {
     buildCodex();
     const grid = $("codexGrid");
     const d = derived;
-    $("codexBase").textContent = "원금 " + wonText(d.th[0]);
-    $("codexGoal").textContent = "목표 " + wonText(d.goal);
+    $("codexBase").textContent = "원금 " + money(d.th[0]);
+    $("codexGoal").textContent = "목표 " + money(d.goal);
     $("codexNow").textContent = d.myStage + "단계 " + stageName(d.myStage).ko;
     Array.prototype.forEach.call(grid.querySelectorAll(".cx"), (el) => {
       const isNow = Number(el.getAttribute("data-stage")) === d.myStage;
@@ -1664,19 +1754,11 @@
 
     Promise.all([loadMarket, loadHist]).then((res) => {
       PUBLIC_HIST = (res[1] && res[1].series) ? res[1] : null;
-      const local = readLocalHist();
-      // #seed= 나 저장 기록이 월별 역사(여러 점)를 갖고 있을 때만 그 역사로 다시 만든다.
-      // 날짜 몇 개만 저장된 경우에는 공개 역사 위에 점만 얹는다(긴 곡선을 잃지 않게).
-      const built = (local && local.acct.length >= 8) ? buildLocalHist(local) : null;
-      if (built && built.series.ACCT && built.series.ACCT.v.length) {
-        HIST = built;
-        console.info("[자산문명] 저장된 계좌 기록 사용:", built.start, "~", built.end);
-      } else if (res[1] && res[1].series) {
-        HIST = res[1];
-        console.info("[자산문명] 계좌 역사 로드:", HIST.start, "~", HIST.end);
-      }
-      HIST_BASE = HIST;
+      // 저장된 월별 기록 → (기본 예시 상태일 때만) 공개 예시 → 내 입출금 내역으로 계산
+      // 순서로 고른다. 실제 숫자가 있는데 공개 예시가 섞이는 일이 없도록 한 곳(rebuildHistory)에서 정한다.
       rebuildHistory();
+      console.info("[자산문명] 계좌 역사:", HIST ? (HIST.est ? "입출금 내역으로 계산" : (HIST.local ? "저장된 기록" : "공개 예시")) +
+        " " + HIST.start + "~" + HIST.end : "없음");
       if (USER_PTS.length) console.info("[자산문명] 직접 저장한 기록:", USER_PTS.length, "건");
       setSliderToNow();
       renderAll();
@@ -1705,7 +1787,7 @@
       } : null;
     },
     get hist() {
-      return HIST ? { local: !!HIST.local, start: HIST.start, end: HIST.end,
+      return HIST ? { local: !!HIST.local, est: !!HIST.est, start: HIST.start, end: HIST.end,
         n: (HIST.series && HIST.series.ACCT && HIST.series.ACCT.v) ? HIST.series.ACCT.v.length : 0 } : null;
     },
     // 그래프 검증 — 계열별 점 수, 커서 날짜, 범례 값
