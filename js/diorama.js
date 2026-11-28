@@ -25,7 +25,73 @@
   const CIV = (window.CIV = window.CIV || {});
 
   const DIR = "assets/stages/";
-  const ART = "art-20261128a";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const ART = "assetciv-1795853920";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const VID_DIR = "assets/videos/";     // 같은 단계를 실제 영상(MP4)으로 재생 (2026-11-28 추가)
+
+  /* =======================================================================
+     단계별 영상 자산 — Flow(Veo 3.1 Lite)로 만든 8초 클립을 4:3으로 잘라
+     7초 무한 반복본으로 넣었다. 여기 목록에 없는 단계·변형은 지금처럼
+     webp 그림을 그대로 쓴다(그림이 먼저 뜨고, 영상은 준비되면 이어받는다).
+       1 = 착공(-1) · 2 = 증축(-2) · 3 = 완공(-3, 접미사 없음)
+     ======================================================================= */
+  const VIDS = {
+    1: { 3: "stage-01.mp4" },
+    9: { 1: "stage-09-1.mp4", 2: "stage-09-2.mp4", 3: "stage-09.mp4" },
+    10: { 3: "stage-10.mp4" }
+  };
+  const VIDEO_EL = {};
+
+  function hasVideo(n, v) {
+    const set = VIDS[n];
+    return !!(set && set[v || 3]);
+  }
+
+  /* <video muted loop playsinline poster> 를 만들어 화면 밖에 두고,
+     캔버스에 drawImage로 그린다 — 그림과 완전히 같은 구도·좌표를 유지한다. */
+  function stageVideo(n, v) {
+    v = v || 3;
+    const set = VIDS[n];
+    const file = set && set[v];
+    if (!file) return null;
+    const k = n * 10 + v;
+    let el = VIDEO_EL[k];
+    if (el) return el;
+    el = document.createElement("video");
+    el.className = "civ-video";
+    el.muted = true;
+    el.defaultMuted = true;
+    el.loop = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.preload = "auto";
+    el.setAttribute("muted", "");
+    el.setAttribute("playsinline", "");
+    el.setAttribute("webkit-playsinline", "");
+    el.setAttribute("aria-hidden", "true");
+    el.setAttribute("tabindex", "-1");
+    el.poster = url(n, v);
+    el.src = VID_DIR + file + "?v=" + ART;
+    el.addEventListener("canplay", function () { play(el); });
+    el.addEventListener("loadeddata", function () { play(el); });
+    document.body.appendChild(el);
+    play(el);
+    VIDEO_EL[k] = el;
+    return el;
+  }
+
+  function play(el) {
+    try {
+      const p = el.play();
+      if (p && p.catch) p.catch(function () { /* 자동재생 차단 시 poster 유지 */ });
+    } catch (e) { /* ignore */ }
+  }
+
+  function videoReady(el) {
+    return !!(el && el.readyState >= 2 && el.videoWidth > 0);
+  }
+
+  /* 단계·변형에 맞는 영상 요소 (없으면 null) */
+  function videoOf(n, v) { return stageVideo(n, v); }
   const IMGS = {};
   const TOTAL = 18;
   const VARS = 3;                       // 1=착공 / 2=증축 / 3=완공(-3은 접미사 없음)
@@ -508,12 +574,26 @@
   function clampStage(s) { return Math.max(1, Math.min(TOTAL, Math.round(s) || 1)); }
 
   function createScene(canvas, stage) {
-    const scene = { canvas: canvas, stage: clampStage(stage), t0: performance.now(), prevImg: null, tSwitch: 0, rect: null,
-      progTarget: 1, progCur: undefined, imgV: 3 };
+    const scene = { canvas: canvas, stage: clampStage(stage), t0: performance.now(), prevFrame: null, tSwitch: 0, rect: null,
+      progTarget: 1, progCur: undefined, imgV: 3, vid: null };
     scene.S = buildParts(scene.stage);
     scene.img = stageImg(scene.stage, scene.imgV);
+    scene.vid = videoOf(scene.stage, scene.imgV);
     loadVariants(scene.stage);
     return scene;
+  }
+
+  /* 그림·영상이 바뀌는 순간의 화면을 한 장 찍어 두고, 새 장면 위에
+     VAR_FADE 동안 겹쳐 지운다 — 그림↔영상 어느 쪽이든 똑같이 부드럽게 넘어간다. */
+  function captureFrame(scene) {
+    const cv = scene.canvas;
+    if (!cv || !cv.width || !cv.height) return null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = cv.width; c.height = cv.height;
+      c.getContext("2d").drawImage(cv, 0, 0);
+      return c;
+    } catch (e) { return null; }
   }
 
   /* 단계 진행률(0~1) — 그 액수만큼 건물이 지어진 모습으로 그린다 */
@@ -530,26 +610,26 @@
     if (next === scene.stage) return;
     // 지금 진행률에 맞는 변형으로 곧바로 갈아 끼운다(단계가 바뀌면 그림도 바뀐다)
     const v = variantOf(scene.progTarget);
-    if (scene.img && scene.img.complete && scene.img.naturalWidth) {
-      scene.prevImg = scene.img;
-      scene.tSwitch = performance.now();
-    }
+    scene.prevFrame = captureFrame(scene);
+    scene.tSwitch = scene.prevFrame ? performance.now() : 0;
     scene.stage = next;
     scene.S = buildParts(next);
     scene.imgV = v;
     scene.img = stageImg(next, v);
+    scene.vid = videoOf(next, v);
     loadVariants(next);
   }
 
   /* 같은 단계 안에서 착공 → 증축 → 완공 그림으로 넘어간다 */
   function setVariant(scene, v) {
     if (v === scene.imgV) return;
-    if (scene.img && scene.img.complete && scene.img.naturalWidth) {
-      scene.prevImg = scene.img;
-      scene.tSwitch = performance.now();
+    if (!scene.captured) {
+      scene.prevFrame = captureFrame(scene);
+      scene.tSwitch = scene.prevFrame ? performance.now() : 0;
     }
     scene.imgV = v;
     scene.img = stageImg(scene.stage, v);
+    scene.vid = videoOf(scene.stage, v);
     loadVariants(scene.stage);
   }
 
@@ -559,9 +639,8 @@
   const FIT = 0.992;      // 99.2%로 넣고 숨쉬기 +0.5% → 최대 0.997 (픽셀 손실 없음)
   const FOCUS_Y = 0.018;
 
-  function layout(img, w, h, t) {
-    const iw = img.naturalWidth, ih = img.naturalHeight;
-    const fit = Math.min(w / iw, h / ih);                 // contain
+  function layout(iw, ih, w, h, t) {
+    const fit = Math.min(w / iw, h / ih);                  // contain
     const breath = 1 + 0.005 * Math.sin(t / 13000);
     const s = fit * FIT * breath;
     const dw = iw * s, dh = ih * s;
@@ -575,6 +654,7 @@
   // 바깥 여백을 채우는 "같은 그림을 크게 흐린" 배경
   const BACKS = {};
   function backdrop(img, w, h, dpr) {
+    if (!img) return null;
     const iw = img.naturalWidth, ih = img.naturalHeight;
     dpr = isFinite(dpr) && dpr > 0 ? dpr : 1;
     if (!iw || !ih || !isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return null;
@@ -1312,10 +1392,11 @@
   /* =======================================================================
      프레임 렌더
      ======================================================================= */
-  function drawScene(ctx, scene, img, w, h, t, alpha, dpr) {
-    if (!img || !img.complete || !img.naturalWidth) return null;
-    const bg = backdrop(img, w, h, dpr);
-    const box = layout(img, w, h, t);
+  /* src = { draw, iw, ih, poster } — 그림이든 영상 프레임이든 같은 경로로 그린다 */
+  function drawScene(ctx, scene, src, w, h, t, alpha, dpr) {
+    if (!src || !src.draw || !src.iw || !src.ih) return null;
+    const bg = backdrop(src.poster, w, h, dpr);
+    const box = layout(src.iw, src.ih, w, h, t);
     ctx.save();
     if (alpha !== undefined && alpha < 1) ctx.globalAlpha = alpha;
     if (bg && bg.width > 1 && bg.height > 1) {
@@ -1326,9 +1407,21 @@
     }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, box.x, box.y, box.w, box.h);
+    ctx.drawImage(src.draw, box.x, box.y, box.w, box.h);
     ctx.restore();
     return box;
+  }
+
+  /* 지금 그릴 수 있는 것 — 영상이 준비됐으면 영상, 아직이면 같은 그림 */
+  function sourceOf(scene) {
+    const img = scene.img;
+    const aReady = !!(img && img.complete && img.naturalWidth > 0);
+    const el = scene.vid;
+    if (videoReady(el)) {
+      return { draw: el, iw: el.videoWidth, ih: el.videoHeight, poster: aReady ? img : null, video: true };
+    }
+    if (aReady) return { draw: img, iw: img.naturalWidth, ih: img.naturalHeight, poster: img };
+    return null;
   }
 
   function placeholder(ctx, w, h, stage) {
@@ -1386,25 +1479,29 @@
     }
     scene.lastT = now;
 
+    // 다음 변형이 지금과 다르면 — 화면을 지우기 전에 지금 프레임을 먼저 찍어 둔다
+    const nextV = variantOf(scene.progTarget);
+    if (nextV !== scene.imgV) {
+      scene.prevFrame = captureFrame(scene);
+      scene.tSwitch = scene.prevFrame ? now : 0;
+      scene.captured = true;
+    }
+
     ctx.clearRect(0, 0, w, h);
 
     // 건물 그림 변형 — 진행률이 0.33 / 0.66을 넘으면 그림 자체가 바뀐다
-    setVariant(scene, variantOf(scene.progTarget));
+    setVariant(scene, nextV);
+    scene.captured = false;
 
-    const img = scene.img;
-    const ready = img && img.complete && img.naturalWidth > 0;
+    // 영상이 있으면 미리 재생 상태를 확인해 둔다(일시정지됐으면 다시 재생)
+    if (scene.vid && scene.vid.paused) play(scene.vid);
+
+    const src = sourceOf(scene);
+    const ready = !!src;
     let box = null;
 
     if (ready) {
-      const prev = scene.prevImg;
-      const k = scene.tSwitch ? Math.min(1, (now - scene.tSwitch) / VAR_FADE) : 1;
-      if (prev && prev !== img && prev.complete && prev.naturalWidth > 0 && k < 1) {
-        drawScene(ctx, scene, prev, w, h, t, 1, dpr);
-        box = drawScene(ctx, scene, img, w, h, t, k, dpr);
-      } else {
-        box = drawScene(ctx, scene, img, w, h, t, 1, dpr);
-      }
-      if (k >= 1) scene.prevImg = null;
+      box = drawScene(ctx, scene, src, w, h, t, 1, dpr);
     } else {
       placeholder(ctx, w, h, scene.stage);
     }
@@ -1442,6 +1539,20 @@
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
+
+    // 장면 교체 직후 — 바뀌기 전 화면을 VAR_FADE 동안 겹쳐 지운다
+    if (scene.prevFrame && scene.tSwitch) {
+      const k = Math.min(1, (now - scene.tSwitch) / VAR_FADE);
+      if (k < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(scene.prevFrame, 0, 0, w, h);
+        ctx.restore();
+      } else {
+        scene.prevFrame = null;
+        scene.tSwitch = 0;
+      }
+    }
   }
 
   /* ---------- 사전 로드 ---------- */
@@ -1462,6 +1573,12 @@
     createScene, setStage, render, preloadAll, preloadAround, setProgress,
     stageImg, eraOf, TOTAL, VARIANTS: VARS, variantOf,
     src: function (n, v) { return url(n, v); },
+    videoSrc: function (n, v) {
+      const set = VIDS[n];
+      const f = set && set[v || 3];
+      return f ? VID_DIR + f + "?v=" + ART : null;
+    },
+    hasVideo,
     ART: ART,
   };
 })();

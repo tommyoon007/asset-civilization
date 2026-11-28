@@ -436,3 +436,15 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .shell { max-width: 1400px; }
   .amount { font-size: 56px; }
 }
+
+/* 단계 영상(MP4) — 화면 밖 <video>를 캔버스에 그린다 (2026-11-28) */
+.civ-video {
+  position: fixed;
+  left: 0; top: 0;
+  width: 16px; height: 16px;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: -1;
+  background: #16202c;
+  border: 0;
+}
