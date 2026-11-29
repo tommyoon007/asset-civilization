@@ -1434,7 +1434,7 @@
 
     /* 침체·조정기 음영 — 선보다 뒤에, 아주 엷게. 단계가 깊을수록 진해진다 */
     if (D.dd && D.dd.length) {
-      const fill = { 1: "rgba(146,178,214,.085)", 2: "rgba(237,194,115,.105)", 3: "rgba(231,115,95,.14)" };
+      const fill = { 1: "rgba(146,178,214,.16)", 2: "rgba(237,194,115,.24)", 3: "rgba(231,115,95,.34)" };
       ctx.save();
       ctx.beginPath();
       ctx.rect(padL, padT, Math.max(0, cx - padL), ph);

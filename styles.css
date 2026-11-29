@@ -322,9 +322,9 @@ body::before {
 }
 .ch-dd span { display: inline-flex; align-items: center; gap: 5px; }
 .ch-dd i { width: 16px; height: 9px; border-radius: 2px; display: inline-block; }
-.ch-dd .d1 { background: rgba(142, 170, 206, .45); }
-.ch-dd .d2 { background: rgba(237, 194, 115, .5); }
-.ch-dd .d3 { background: rgba(231, 115, 95, .55); }
+.ch-dd .d1 { background: rgba(146, 178, 214, .5); }
+.ch-dd .d2 { background: rgba(237, 194, 115, .64); }
+.ch-dd .d3 { background: rgba(231, 115, 95, .78); }
 .ch-dd em { font-style: normal; color: #7f92ab; }
 
 /* ---------- 타임머신 ---------- */
