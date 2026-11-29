@@ -23,6 +23,9 @@
   // 장면 엔진: 일러스트 디오라마(우선) — 없으면 예전 헥사곤 엔진으로 폴백
   const SE = (CIV && (CIV.diorama || CIV.hex)) || null;
   const STATE_KEY = "assetciv.v1";
+  /* 타임머신 구간 — 2021년 투자 시작부터 30년(2051년)까지 */
+  const TM_START_YEAR = 2021;
+  const TM_YEARS = 30;
 
   /* ---------- 18단계 ---------- */
   const STAGES = [
@@ -246,7 +249,7 @@
       });
       // 타임머신 위치(2021년 기준 경과 연수). 저장값이 없으면 '지금'에서 시작.
       merged.tmPos = (s.tmPos === null || s.tmPos === undefined || !isFinite(Number(s.tmPos)))
-        ? null : Math.max(0, Math.min(25, Number(s.tmPos)));
+        ? null : Math.max(0, Math.min(TM_YEARS, Number(s.tmPos)));
       return merged;
     } catch (e) {
       return JSON.parse(JSON.stringify(DEFAULTS));
@@ -530,7 +533,7 @@
 
     derived = {
       today, fxNow, fxAvg, fxReal, fxUsd, principal, th,
-      nowPos: HIST ? Math.max(0, Math.min(25, yearsBetween(HIST_START, HIST.end))) : 5.9,
+      nowPos: HIST ? Math.max(0, Math.min(TM_YEARS, yearsBetween(HIST_START, HIST.end))) : 5.9,
       myStage: stageOf(state.currentValue, th),
       myXirr,
       myRet: principal > 0 ? state.currentValue / principal - 1 : 0,
@@ -972,7 +975,7 @@
     return t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8);
   }
   function dateAtPos(pos) {
-    const ms = Date.UTC(2021, 0, 1) + Math.round(pos * 365.2425) * 864e5;
+    const ms = Date.UTC(TM_START_YEAR, 0, 1) + Math.round(pos * 365.2425) * 864e5;
     return new Date(ms).toISOString().slice(0, 10);
   }
   function ymLabel(ds) {
@@ -983,7 +986,7 @@
   function renderArena(d) {
     const b = BENCH[state.benchmark];
     const nowPos = d.nowPos;
-    const pos = Math.max(0, Math.min(25, Number(state.tmPos == null ? nowPos : state.tmPos)));
+    const pos = Math.max(0, Math.min(TM_YEARS, Number(state.tmPos == null ? nowPos : state.tmPos)));
     const isPast = pos < nowPos - 0.049;          // 슬라이더 0.1년(약 5주) 단위
     const myRate = state.tmMode === "target" ? state.targetRate : (isFinite(d.myXirr) ? d.myXirr : state.targetRate);
 
@@ -1003,7 +1006,7 @@
       bRate = state.benchmark === "TGT" ? state.targetRate
         : (isFinite(d.bench[state.benchmark].xirr) ? d.bench[state.benchmark].xirr : 0);
       bValue = d.bench[state.benchmark].krw * Math.pow(1 + bRate, yrs);
-      const futureYear = 2021 + Math.round(pos);
+      const futureYear = TM_START_YEAR + Math.round(pos);
       sub = yrs < 0.05 ? "지금 · " + d.today.slice(0, 4) + "년"
         : "+" + (Math.round(yrs * 10) / 10) + "년 뒤 · " + futureYear + "년";
     }
@@ -1052,7 +1055,7 @@
     const names = {};
     Object.keys(BENCH).forEach((k) => { names[k] = BENCH[k].name; });
     const whenLabel = isPast ? ymLabel(shownDate) + ", "
-      : (pos - nowPos > 0.05 ? (2021 + Math.round(pos)) + "년, " : "지금 ");
+      : (pos - nowPos > 0.05 ? (TM_START_YEAR + Math.round(pos)) + "년, " : "지금 ");
     let vtext = whenLabel +
       "내 문명은 <b>" + mineName + "</b> · " + fmt(myValue) + ", " +
       names[state.benchmark] + " 문명은 <b>" + rivalName + "</b> · " + fmt(bValue) + ". " +
@@ -1086,7 +1089,7 @@
         fmt(myValue) + " (원/달러 " + nf(Math.round(fxd)) + "원 · 그때까지 순입금 " + fmt(cum) + ")";
     } else {
       const yrs = Math.max(0, pos - nowPos);
-      const futureYear = 2021 + Math.round(pos);
+      const futureYear = TM_START_YEAR + Math.round(pos);
       $("tmNote").textContent = yrs < 0.05
         ? "슬라이더를 왼쪽으로 밀면 2021년부터 지금까지 실제 계좌 기록이, 오른쪽으로 밀면 " +
           (state.tmMode === "target" ? "목표 연이율 " + (state.targetRate * 100).toFixed(1) + "%" : "실현 수익률 " + (myRate * 100).toFixed(1) + "%") +
@@ -1370,7 +1373,7 @@
   function cursorInfo() {
     const d = derived;
     const nowPos = Number(d.nowPos) || 0;
-    const pos = Math.max(0, Math.min(25, Number(state.tmPos == null ? nowPos : state.tmPos)));
+    const pos = Math.max(0, Math.min(TM_YEARS, Number(state.tmPos == null ? nowPos : state.tmPos)));
     const isPast = pos < nowPos - 0.049;
     const date = isPast ? histDate(dateAtPos(pos)) : (HIST && HIST.end ? HIST.end : d.today);
     return { pos: pos, nowPos: nowPos, isPast: isPast, date: date };
@@ -1932,7 +1935,7 @@
     const el = $("tmSlider");
     if (el) el.value = String(state.tmPos);
     const mark = $("tmNowMark");
-    if (mark) mark.style.left = ((nowPos / 25) * 100).toFixed(2) + "%";
+    if (mark) mark.style.left = ((nowPos / TM_YEARS) * 100).toFixed(2) + "%";
   }
 
   function start() {
