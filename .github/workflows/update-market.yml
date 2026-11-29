@@ -1,0 +1,31 @@
+name: refresh market data
+
+on:
+  schedule:
+    - cron: "20 22 * * 1-5"   # 화~토 07:20 KST (미국장 마감 후)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update data/market_history.json
+        run: python3 scripts/update_market.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- data/market_history.json; then
+            echo "no change"
+          else
+            git add data/market_history.json
+            git commit -m "chore: refresh market history ($(date -u +%Y-%m-%d))"
+            git push
+          fi
