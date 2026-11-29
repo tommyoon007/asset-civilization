@@ -476,18 +476,41 @@
       .concat([{ when: today, v: state.currentValue }]);
     const myXirr = xirr(myFlow);
 
+    /* ---------- 달러 기준 (＄ 달러 보기) ----------
+       입출금을 그 날 환율로 나눈 달러가 실제 달러 원금이다.
+       원화 수익률은 환차를 빼고, 달러 수익률은 환차까지 반영하므로 둘은 당연히 다르다. */
+    const fxOf = (ds) => {
+      const p = Number(priceAt("USDKRW", ds));
+      if (isFinite(p) && p > 0) return p;
+      const f = Number(histAt("FX", ds));
+      if (isFinite(f) && f > 0) return f;
+      return fxNow;
+    };
+    const depUsdFlow = state.deposits.map((dd) => {
+      const f0 = fxOf(dd.date);
+      return { when: dd.date, v: -(f0 > 0 ? dd.amount / f0 : 0) };
+    });
+    const principalUsd = depUsdFlow.reduce((s, f) => s - f.v, 0);
+    const usdNow = state.currentValue / fxNow;
+    const myXirrUsd = xirr(depUsdFlow.concat([{ when: today, v: usdNow }]));
+    const myRetUsd = principalUsd > 0 ? usdNow / principalUsd - 1 : 0;
+
     const bench = {};
     for (const key of IDX) {
       if (!seriesOf(key)) continue;                      // 시세가 없는 지수는 건너뛴다
       const cur = BENCH[key].cur;
       const units = unitsAt(key, today);
       const krw = units * lastPrice(key) * krwPer(cur, today);
+      const usd = units * lastPrice(key) * usdPer(cur, today);
       const flow = state.deposits.map((dd) => ({ when: dd.date, v: -dd.amount }))
         .concat([{ when: today, v: krw }]);
       bench[key] = {
         krw, usd: isFinite(krw) ? krw / fxNow : NaN,
         ret: (principal > 0 && isFinite(krw)) ? krw / principal - 1 : 0,
         xirr: xirr(flow),
+        // 달러 보기에서 내 문명과 같은 자로 비교하도록 달러 기준 수익률·연이율도 함께
+        retUsd: (principalUsd > 0 && isFinite(usd)) ? usd / principalUsd - 1 : 0,
+        xirrUsd: xirr(depUsdFlow.concat([{ when: today, v: usd }])),
         price0: priceAt(key, state.deposits[0].date),
         price0Date: state.deposits[0].date,
         priceNow: lastPrice(key),
@@ -527,7 +550,9 @@
     bench.TGT = {
       krw: tgt, usd: tgt / fxNow,
       ret: principal > 0 ? tgt / principal - 1 : 0,
+      retUsd: principalUsd > 0 ? (tgt / fxNow) / principalUsd - 1 : 0,
       xirr: state.targetRate,
+      xirrUsd: state.targetRate,
       priceNow: 0, price0: 0,
     };
 
@@ -537,9 +562,10 @@
       myStage: stageOf(state.currentValue, th),
       myXirr,
       myRet: principal > 0 ? state.currentValue / principal - 1 : 0,
+      principalUsd, myRetUsd, myXirrUsd,
       bench,
       goal: goalOf(state.deposits, state),
-      usdNow: state.currentValue / fxNow,
+      usdNow: usdNow,
       lastDay: today,
       fyStart: state.deposits[0] ? priceAt("USDKRW", state.deposits[0].date) : fxNow,
     };
@@ -583,14 +609,25 @@
 
   function renderHero(d) {
     const st = stageName(d.myStage);
+    const usdView = state.ccy === "USD";
     $("myRoman").textContent = ROMAN[d.myStage - 1];
     $("myStageName").textContent = st.ko;
     $("myAmount").textContent = money(state.currentValue);
     const rEl = $("myReturn");
-    rEl.textContent = pct(d.myRet);
-    rEl.className = "chip " + (d.myRet >= 0 ? "up" : "down");
-    $("myPrincipal").textContent = money(d.principal);
-    $("myCagr").textContent = isFinite(d.myXirr) ? "연 " + (d.myXirr * 100).toFixed(1) + "%" : "연 —";
+    const retShown = usdView ? d.myRetUsd : d.myRet;
+    rEl.textContent = pct(retShown);
+    rEl.className = "chip " + (retShown >= 0 ? "up" : "down");
+    rEl.title = usdView
+      ? "달러 기준 누적 수익률 — 입금일 환율로 바꾼 달러 원금 대비 지금 달러 평가액"
+      : "원화 기준 누적 수익률 — 순입금 대비 지금 평가액";
+    const pEl = $("myPrincipal");
+    pEl.textContent = usdView ? usdText(d.principalUsd) : money(d.principal);
+    pEl.title = usdView
+      ? "입출금을 그 날 환율로 나눈 달러 순입금 합계"
+      : "입출금 원화 합계";
+    const cagrShown = usdView ? d.myXirrUsd : d.myXirr;
+    $("myCagr").textContent = isFinite(cagrShown) ? "연 " + (cagrShown * 100).toFixed(1) + "%" : "연 —";
+    $("myCagr").title = usdView ? "달러 현금흐름으로 계산한 연환산 수익률(XIRR)" : "원화 현금흐름으로 계산한 연환산 수익률(XIRR)";
     // 반대 통화를 함께 보여 준다 — 원화 보기에서는 달러, 달러 보기에서는 원화
     $("myFx").textContent = state.ccy === "USD" ? wonText(state.currentValue) : usdText(d.usdNow);
     $("myFx").title = state.ccy === "USD" ? "원화로 환산한 금액" : "달러로 환산한 금액";
@@ -988,7 +1025,10 @@
     const nowPos = d.nowPos;
     const pos = Math.max(0, Math.min(TM_YEARS, Number(state.tmPos == null ? nowPos : state.tmPos)));
     const isPast = pos < nowPos - 0.049;          // 슬라이더 0.1년(약 5주) 단위
-    const myRate = state.tmMode === "target" ? state.targetRate : (isFinite(d.myXirr) ? d.myXirr : state.targetRate);
+    // 실현 수익률 모드 — 고른 통화로 매긴 연이율을 쓴다(달러 보기면 달러 XIRR)
+    const usdView = state.ccy === "USD";
+    const myReal = usdView && isFinite(d.myXirrUsd) ? d.myXirrUsd : d.myXirr;
+    const myRate = state.tmMode === "target" ? state.targetRate : (isFinite(myReal) ? myReal : state.targetRate);
 
     let myValue, bValue, bRate = 0, shownDate = null, sub = "";
 
@@ -1004,7 +1044,8 @@
       const yrs = Math.max(0, pos - nowPos);
       myValue = state.currentValue * Math.pow(1 + myRate, yrs);
       bRate = state.benchmark === "TGT" ? state.targetRate
-        : (isFinite(d.bench[state.benchmark].xirr) ? d.bench[state.benchmark].xirr : 0);
+        : (usdView && isFinite(d.bench[state.benchmark].xirrUsd) ? d.bench[state.benchmark].xirrUsd
+          : (isFinite(d.bench[state.benchmark].xirr) ? d.bench[state.benchmark].xirr : 0));
       bValue = d.bench[state.benchmark].krw * Math.pow(1 + bRate, yrs);
       const futureYear = TM_START_YEAR + Math.round(pos);
       sub = yrs < 0.05 ? "지금 · " + d.today.slice(0, 4) + "년"
@@ -1135,14 +1176,18 @@
 
   function renderStrip(d) {
     const host = $("strip");
+    const usdView = state.ccy === "USD";
+    const retUsd = (o) => (isFinite(o.retUsd) ? o.retUsd : o.ret);
     const rows = [
-      { key: "ME", name: "내 자산", icon: "👑", krw: state.currentValue, ret: d.myRet, stage: d.myStage, note: "지금" },
+      { key: "ME", name: "내 자산", icon: "👑", krw: state.currentValue, ret: usdView ? d.myRetUsd : d.myRet, stage: d.myStage, note: "지금" },
     ];
     chartOnList().forEach(function (k) {
       if (!d.bench[k]) return;
-      rows.push({ key: k, name: BENCH[k].name, icon: BENCH[k].icon, krw: d.bench[k].krw, ret: d.bench[k].ret, note: BENCH[k].note });
+      rows.push({ key: k, name: BENCH[k].name, icon: BENCH[k].icon, krw: d.bench[k].krw,
+        ret: usdView ? retUsd(d.bench[k]) : d.bench[k].ret, note: BENCH[k].note });
     });
-    rows.push({ key: "TGT", name: "목표 연이율", icon: "🎯", krw: d.bench.TGT.krw, ret: d.bench.TGT.ret, note: (state.targetRate * 100).toFixed(0) + "% 복리" });
+    rows.push({ key: "TGT", name: "목표 연이율", icon: "🎯", krw: d.bench.TGT.krw,
+      ret: usdView ? retUsd(d.bench.TGT) : d.bench.TGT.ret, note: (state.targetRate * 100).toFixed(0) + "% 복리" });
     const best = Math.max.apply(null, rows.map((r) => (isFinite(r.krw) ? r.krw : -Infinity)));
     host.classList.toggle("many", rows.length > 5);
     host.innerHTML = rows.map((r) => {
