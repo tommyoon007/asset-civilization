@@ -542,6 +542,8 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .tm-tools { flex: 1 1 100%; }
   .tm-plays { flex: 1 1 100%; gap: 6px; }
   .tm-plays .btn.play { flex: 1 1 0; min-width: 0; padding: 8px 8px; font-size: 11.5px; }
+  /* 버튼 줄 아래로 '지금' 표시가 걸리지 않게 슬라이더를 조금 내린다 */
+  .tm-rail { margin-top: 18px; }
   .amount { font-size: 31px; }
   .rec-row { grid-template-columns: 1fr 1fr; }
   .rec-row .btn { grid-column: 1 / -1; }
