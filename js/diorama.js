@@ -25,7 +25,7 @@
   const CIV = (window.CIV = window.CIV || {});
 
   const DIR = "assets/stages/";
-  const ART = "assetciv-1795969571";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const ART = "assetciv-1795969585";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
   const VID_DIR = "assets/videos/";     // 같은 단계를 실제 영상(MP4)으로 재생 (2026-11-28 추가)
 
   /* =======================================================================
