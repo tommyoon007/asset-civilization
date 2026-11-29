@@ -6,16 +6,16 @@
 <title>자산 문명 — 18단계 문명으로 보는 내 자산</title>
 <meta name="description" content="내 자산이 문명이라면 지금 몇 단계일까? 다우·S&amp;P500·나스닥100과 헥사곤 디오라마로 비교하는 자산 문명 게임." />
 <meta name="theme-color" content="#0b1524" />
-<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795906464" />
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795906464" />
-<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795906464" />
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795906464" />
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795955043" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795955043" />
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795955043" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795955043" />
 <link rel="manifest" href="./manifest-v2.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="자산문명" />
-<link rel="stylesheet" href="styles.css?v=assetciv-1795906464" />
+<link rel="stylesheet" href="styles.css?v=assetciv-1795955043" />
 </head>
 <body>
 
@@ -74,6 +74,11 @@
         <button data-b="DJI" role="tab">다우지수</button>
         <button data-b="SPX" class="on" role="tab">S&amp;P 500</button>
         <button data-b="NDX" role="tab">나스닥 100</button>
+        <button data-b="KOSPI" role="tab">코스피</button>
+        <button data-b="KOSDAQ" role="tab">코스닥</button>
+        <button data-b="N225" role="tab">닛케이 225</button>
+        <button data-b="SSE" role="tab">상해종합</button>
+        <button data-b="DAX" role="tab">독일 DAX</button>
         <button data-b="TGT" role="tab">목표 연이율</button>
       </div>
       <div class="ccy" role="group" aria-label="통화 전환">
@@ -118,7 +123,14 @@
       <h2>📈 자산 · 지수 흐름 <span class="ch-sub" id="chRange">2021년 투자 시작 → 지금</span></h2>
       <div class="ch-legend" id="chLegend"></div>
     </div>
-    <div class="ch-wrap"><canvas id="cvChart" aria-label="내 자산과 다우지수·S&P500·나스닥100의 2021년부터 지금까지 흐름"></canvas></div>
+    <div class="ch-picks" id="chPicks" role="group" aria-label="그래프에 비교할 지수 선택"></div>
+    <div class="ch-wrap"><canvas id="cvChart" aria-label="내 자산과 비교 지수(다우·S&P500·나스닥100·코스피·코스닥·닛케이225·상해종합·독일DAX)의 2021년부터 지금까지 흐름. 칩으로 지수를 켜고 끄며, 엷은 음영은 S&P500 고점 대비 조정·약세·침체기입니다."></canvas></div>
+    <div class="ch-dd" id="chDD" aria-hidden="true">
+      <span><i class="d1"></i>조정 −10%</span>
+      <span><i class="d2"></i>약세 −20%</span>
+      <span><i class="d3"></i>침체 −30%</span>
+      <em>S&amp;P 500 고점 대비</em>
+    </div>
     <div class="ch-foot" id="chFoot">타임머신을 움직이면 이 그래프의 세로선도 함께 움직입니다.</div>
   </section>
 
@@ -148,8 +160,8 @@
   </section>
 
   <footer class="foot">
-    <p><b>데이터</b> · Yahoo Finance 일별 종가(^DJI · ^GSPC · ^NDX · KRW=X)를 2020-01-01부터 미리 내려받아 번들링했습니다. 최근 종가 <span id="footDate">2026-11-27</span> 기준이며, 계산은 브라우저에서 즉시 이뤄집니다.</p>
-    <p><b>계산 방식</b> · 입금일마다 원화를 그날 환율로 달러로 바꿔 지수에 넣었다고 가정하고, 오늘 지수 × 오늘 환율로 원화 환산합니다. 따라서 지수 상승분과 환차익이 모두 반영됩니다.</p>
+    <p><b>데이터</b> · Yahoo Finance 일별 종가 — 지수는 다우(^DJI) · S&amp;P500(^GSPC) · 나스닥100(^NDX) · 코스피(^KS11) · 코스닥(^KQ11) · 닛케이225(^N225) · 상해종합(000001.SS) · 독일 DAX(^GDAXI), 환율은 원/달러(KRW=X) · 엔/달러(JPY=X) · 위안/달러(CNY=X) · 유로/달러(EURUSD=X)를 2020-01-01부터 미리 내려받아 번들링했습니다. 최근 종가 <span id="footDate">2026-11-27</span> 기준이며, 계산은 브라우저에서 즉시 이뤄집니다.</p>
+    <p><b>계산 방식</b> · 입금일마다 원화를 그날 환율로 그 지수의 통화로 바꿔 지수에 넣었다고 가정하고, 오늘 지수 × 오늘 환율로 원화 환산합니다. 원화/달러 보기를 바꾸면 모든 지수가 같은 기준 통화로 치환되어 지수 상승분과 환차익이 함께 반영됩니다.</p>
     <p class="tiny">© 자산 문명 · 개인용 대시보드 · 투자 권유가 아닙니다.</p>
   </footer>
 </div>
@@ -242,8 +254,8 @@
   </div>
 </dialog>
 
-<script src="js/diorama.js?v=assetciv-1795906464"></script>
-<script src="js/app.js?v=assetciv-1795906464"></script>
+<script src="js/diorama.js?v=assetciv-1795955043"></script>
+<script src="js/app.js?v=assetciv-1795955043"></script>
 <script>
   // PWA: 서비스 워커 등록 (오프라인 실행 · 홈 화면 설치)
   if ("serviceWorker" in navigator) {

@@ -47,12 +47,24 @@
   ];
   const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII"];
 
+  /* 비교 지수 — cur 는 그 지수가 매겨지는 통화.
+     화면 통화(원/달러)에 맞춰 날짜별 환율로 치환해 비교한다.
+     color 는 그래프 선·칩 색이며, 얇은 선에서도 서로 구분되게 밝은 색만 쓴다. */
   const BENCH = {
-    DJI: { name: "다우지수", icon: "🏭", sym: "DJI" },
-    SPX: { name: "S&P 500", icon: "📈", sym: "SPX" },
-    NDX: { name: "나스닥 100", icon: "🚀", sym: "NDX" },
-    TGT: { name: "목표 연이율", icon: "🎯", sym: null },
+    DJI:    { name: "다우지수",    short: "다우",      icon: "🏭", cur: "USD", note: "미국 30종목",  color: "#6ec8ff" },
+    SPX:    { name: "S&P 500",   short: "S&P 500", icon: "📈", cur: "USD", note: "미국 대형주",  color: "#b79cff" },
+    NDX:    { name: "나스닥 100",  short: "나스닥",    icon: "🚀", cur: "USD", note: "미국 기술주",  color: "#57e0b0" },
+    KOSPI:  { name: "코스피",      short: "코스피",    icon: "🏙", cur: "KRW", note: "한국 종합",    color: "#ff9ad5" },
+    KOSDAQ: { name: "코스닥",      short: "코스닥",    icon: "🧬", cur: "KRW", note: "한국 성장주",  color: "#ffbe4f" },
+    N225:   { name: "닛케이 225",  short: "닛케이",    icon: "🗾", cur: "JPY", note: "일본 대형주",  color: "#cdf06a" },
+    SSE:    { name: "상해종합",    short: "상해",      icon: "🀄", cur: "CNY", note: "중국 본토",    color: "#ff8f72" },
+    DAX:    { name: "독일 DAX",   short: "DAX",     icon: "⚙️", cur: "EUR", note: "유럽 대표",    color: "#9aa8ff" },
+    TGT:    { name: "목표 연이율",  short: "목표",      icon: "🎯", cur: "KRW", note: "복리 목표",    color: "#ffd166" },
   };
+  /* 비교할 수 있는 지수 — 이 순서가 탭·칩·그래프 순서다 */
+  const IDX = ["DJI", "SPX", "NDX", "KOSPI", "KOSDAQ", "N225", "SSE", "DAX"];
+  /* 그래프에 처음부터 켜 두는 지수 — 선이 겹치지 않게 4개만 */
+  const CHART_ON_DEFAULT = ["DJI", "SPX", "NDX", "KOSPI"];
 
   /* ---------- 예시 순입출금 (공개 기본값) ----------
      2021-01-01에 1억 원 한 번. 실제 계좌 기록은 공개 저장소에 두지 않는다.
@@ -76,6 +88,7 @@
     goalMult: 10,
     benchmark: "SPX",
     ccy: "KRW",
+    chartOn: CHART_ON_DEFAULT.slice(),   // 그래프에 켜 둔 지수(자유롭게 추가·해제)
     tmMode: "target",
     tmPos: null,
     appReturn: 50,
@@ -181,10 +194,18 @@
   const FALLBACK = {
     last_trading_day: "2026-11-27",
     series: {
-      DJI: { dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [30606.48, 33061.57, 50774.94] },
-      SPX: { dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [3756.07, 4221.02, 7297.49] },
-      NDX: { dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [12888.28, 14441.51, 26726.39] },
-      USDKRW: { dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [1084.65, 1312.85, 1333.58] },
+      DJI: { label: "다우지수", cur: "USD", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [30606.48, 33061.57, 50774.94] },
+      SPX: { label: "S&P 500", cur: "USD", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [3756.07, 4221.02, 7297.49] },
+      NDX: { label: "나스닥 100", cur: "USD", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [12888.28, 14441.51, 26726.39] },
+      KOSPI: { label: "코스피", cur: "KRW", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [2873.47, 2569.17, 4915.68] },
+      KOSDAQ: { label: "코스닥", cur: "KRW", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [968.42, 863.78, 708.99] },
+      N225: { label: "닛케이 225", cur: "JPY", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [27444.17, 31148.01, 58711.11] },
+      SSE: { label: "상해종합", cur: "CNY", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [3473.07, 3204.63, 3606.49] },
+      DAX: { label: "독일 DAX", cur: "EUR", kind: "index", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [13718.78, 15853.66, 25441.24] },
+      USDKRW: { label: "원/달러", cur: "USD", kind: "fx", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [1084.65, 1312.85, 1343.53] },
+      USDJPY: { label: "엔/달러", cur: "USD", kind: "fx", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [103.226, 138.748, 159.281] },
+      USDCNY: { label: "위안/달러", cur: "USD", kind: "fx", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [6.5317, 7.093, 6.664] },
+      EURUSD: { label: "유로/달러", cur: "EUR", kind: "fx", dates: ["2021-01-01", "2023-06-01", "2026-11-27"], close: [1.218, 1.0761, 1.0972] },
     },
   };
 
@@ -284,6 +305,53 @@
   function money(vKrW) {
     return moneyAt(vKrW, null);
   }
+
+  /* ---------- 통화 치환 (지수 비교의 기준) ----------
+     각 지수는 자기 통화로 매겨진다(코스피 원, 닛케이 엔, 상해 위안, DAX 유로 …).
+     그래서 지수 값을 그 날짜의 환율로 원화/달러로 바꿔야 같은 자로 비교된다.
+     usdPer = 그 통화 1단위의 달러 값, krwPer = 그 통화 1단위의 원화 값. */
+  const FX_OF = {
+    JPY: { key: "USDJPY", inv: true },    // 1엔 = 1/USDJPY 달러
+    CNY: { key: "USDCNY", inv: true },
+    EUR: { key: "EURUSD", inv: false },   // 1유로 = EURUSD 달러
+  };
+  function usdPer(cur, ds) {
+    if (!cur || cur === "USD") return 1;
+    if (cur === "KRW") {
+      const f = fxAt(ds);
+      return (isFinite(f) && f > 0) ? 1 / f : NaN;
+    }
+    const m = FX_OF[cur];
+    if (!m) return 1;
+    let p = Number(priceAt(m.key, ds));
+    if (!isFinite(p) || p <= 0) p = Number(lastPrice(m.key));   // 그 날 시세가 없으면 최근값
+    if (!isFinite(p) || p <= 0) return NaN;
+    return m.inv ? 1 / p : p;
+  }
+  function krwPer(cur, ds) {
+    const u = usdPer(cur, ds), f = fxAt(ds);
+    return (isFinite(u) && isFinite(f) && f > 0) ? u * f : NaN;
+  }
+  /* 입출금 내역으로 그 지수를 샀다면 그 날짜에 몇 단위를 들고 있나(누적) */
+  function unitsAt(key, ds) {
+    const cur = (BENCH[key] && BENCH[key].cur) || "USD";
+    let u = 0;
+    const deps = state.deposits || [];
+    for (let i = 0; i < deps.length; i++) {
+      const dep = deps[i];
+      if (String(dep.date) > ds) continue;
+      const p0 = priceAt(key, dep.date);
+      const r0 = krwPer(cur, dep.date);
+      if (isFinite(p0) && p0 > 0 && isFinite(r0) && r0 > 0) u += (Number(dep.amount) / r0) / p0;
+    }
+    return u;
+  }
+  /* 그 지수를 그 입출금대로 샀다면 그 날짜의 평가액(원) */
+  function idxValueKrw(key, ds) {
+    const cur = (BENCH[key] && BENCH[key].cur) || "USD";
+    const p = priceAt(key, ds), r = krwPer(cur, ds);
+    return unitsAt(key, ds) * p * r;
+  }
   function pct(v, digits) {
     if (!isFinite(v)) return "—";
     const d = digits === undefined ? 1 : digits;
@@ -292,11 +360,12 @@
 
   /* ---------- 가격 조회 ---------- */
   function seriesOf(sym) {
-    const s = DATA.series[sym];
-    return s ? s : FALLBACK.series[sym];
+    const s = (DATA && DATA.series) ? DATA.series[sym] : null;
+    return s || FALLBACK.series[sym] || null;
   }
   function priceAt(sym, dateStr) {
     const s = seriesOf(sym);
+    if (!s || !s.dates || !s.dates.length) return NaN;
     const dates = s.dates, close = s.close;
     if (!dates.length) return NaN;
     if (dateStr <= dates[0]) return close[0];
@@ -310,7 +379,10 @@
     // 휴장일이면 그 이전 마지막 종가를 그대로 쓴다(없는 가격을 만들지 않음)
     return close[Math.max(0, hi)];
   }
-  const lastPrice = (sym) => { const s = seriesOf(sym); return s.close[s.close.length - 1]; };
+  const lastPrice = (sym) => {
+    const s = seriesOf(sym);
+    return (s && s.close && s.close.length) ? s.close[s.close.length - 1] : NaN;
+  };
 
   function yearsBetween(a, b) {
     return (Date.parse(b) - Date.parse(a)) / (365.2425 * 864e5);
@@ -389,7 +461,11 @@
   function compute() {
     // 기기에 저장한 기록이 마지막 거래일보다 뒤면 그 날을 '오늘'로 본다
     const today = (HIST && HIST.end && HIST.end > DATA.last_trading_day) ? HIST.end : DATA.last_trading_day;
-    const fxNow = lastPrice("USDKRW");
+    const fxLast = lastPrice("USDKRW");
+    // 모든 숫자가 같은 환율을 쓰게 '평가일(마지막 거래일)'의 환율을 쓴다 —
+    // 그래야 카드·그래프·범례가 서로 나누어도 딱 맞는다
+    const fxEv = Number(priceAt("USDKRW", today));
+    const fxNow = (isFinite(fxEv) && fxEv > 0) ? fxEv : fxLast;
     const principal = state.deposits.reduce((s, d) => s + d.amount, 0);
     const th = thresholdsFor(state.deposits, state);
 
@@ -398,20 +474,16 @@
     const myXirr = xirr(myFlow);
 
     const bench = {};
-    for (const key of ["DJI", "SPX", "NDX"]) {
-      let krw = 0, usd = 0;
-      for (const d of state.deposits) {
-        const f0 = priceAt("USDKRW", d.date);
-        const p0 = priceAt(key, d.date);
-        const sh = (d.amount / f0) / p0;
-        krw += sh * lastPrice(key) * fxNow;
-        usd += sh * lastPrice(key);
-      }
+    for (const key of IDX) {
+      if (!seriesOf(key)) continue;                      // 시세가 없는 지수는 건너뛴다
+      const cur = BENCH[key].cur;
+      const units = unitsAt(key, today);
+      const krw = units * lastPrice(key) * krwPer(cur, today);
       const flow = state.deposits.map((dd) => ({ when: dd.date, v: -dd.amount }))
         .concat([{ when: today, v: krw }]);
       bench[key] = {
-        krw, usd,
-        ret: principal > 0 ? krw / principal - 1 : 0,
+        krw, usd: isFinite(krw) ? krw / fxNow : NaN,
+        ret: (principal > 0 && isFinite(krw)) ? krw / principal - 1 : 0,
         xirr: xirr(flow),
         price0: priceAt(key, state.deposits[0].date),
         price0Date: state.deposits[0].date,
@@ -605,20 +677,23 @@
       ? rows.map((r) => isoOf(r[0]))
       : monthGrid(deps[0].date, endDs);
     const est = !rows;
-    const keys = ["DJI", "SPX", "NDX"];
-    const ser = { ACCT: [], ACCTUSD: [], FX: [], CUM: [], DJI: [], SPX: [], NDX: [], TGT: [] };
-    const units = { DJI: 0, SPX: 0, NDX: 0 };   // 그 날짜까지의 입출금만큼 산 지수 수량(누적)
+    const keys = IDX.filter((k) => seriesOf(k));
+    const ser = { ACCT: [], ACCTUSD: [], FX: [], CUM: [], TGT: [] };
+    keys.forEach((k) => { ser[k] = []; });
+    const units = {};                            // 그 날짜까지의 입출금만큼 산 지수 수량(누적)
+    keys.forEach((k) => { units[k] = 0; });
     const cumArr = [], mktArr = [];
     let cum = 0, ci = 0;
     for (let i = 0; i < dates.length; i++) {
       const ds = dates[i];
       while (ci < deps.length && String(deps[ci].date) <= ds) {
         const dep = deps[ci];
-        const f0 = priceAt("USDKRW", dep.date);
         cum += Number(dep.amount);
         for (let ki = 0; ki < keys.length; ki++) {
-          const k = keys[ki], p0 = priceAt(k, dep.date);
-          if (f0 > 0 && p0 > 0) units[k] += (Number(dep.amount) / f0) / p0;
+          const k = keys[ki];
+          const p0 = priceAt(k, dep.date);
+          const r0 = krwPer(BENCH[k].cur, dep.date);
+          if (isFinite(p0) && p0 > 0 && isFinite(r0) && r0 > 0) units[k] += (Number(dep.amount) / r0) / p0;
         }
         ci++;
       }
@@ -628,7 +703,9 @@
       ser.CUM.push([ymd, Math.round(cum)]);
       for (let ki = 0; ki < keys.length; ki++) {
         const k = keys[ki];
-        ser[k].push([ymd, Math.round(units[k] * priceAt(k, ds) * f)]);
+        const r = krwPer(BENCH[k].cur, ds);
+        const v = units[k] * priceAt(k, ds) * r;
+        ser[k].push([ymd, isFinite(v) ? Math.round(v) : 0]);
       }
       let t = 0;
       for (let j = 0; j < deps.length; j++) {
@@ -636,7 +713,7 @@
       }
       ser.TGT.push([ymd, Math.round(t)]);
       cumArr.push(Math.round(cum));
-      mktArr.push(ser.SPX[ser.SPX.length - 1][1]);
+      mktArr.push(ser.SPX && ser.SPX.length ? ser.SPX[ser.SPX.length - 1][1] : 0);
     }
     const endVal = Number(state.currentValue);
     const endCum = cumArr.length ? cumArr[cumArr.length - 1] : 0;
@@ -660,8 +737,8 @@
       const f = ser.FX[i][1] || 1;
       ser.ACCTUSD.push([ymd, Math.round(val / f)]);
     }
-    const label = { ACCT: "내 계좌(원)", ACCTUSD: "내 계좌(달러)", FX: "원/달러", CUM: "누적 순입금(원)",
-      DJI: "다우지수", SPX: "S&P 500", NDX: "나스닥 100", TGT: "목표 연이율" };
+    const label = { ACCT: "내 계좌(원)", ACCTUSD: "내 계좌(달러)", FX: "원/달러", CUM: "누적 순입금(원)", TGT: "목표 연이율" };
+    keys.forEach((k) => { label[k] = BENCH[k].name; });
     const out = { local: !est, est: est, start: dates[0], end: endDs, series: {} };
     Object.keys(ser).forEach((k) => { out.series[k] = { label: label[k], v: ser[k] }; });
     return out;
@@ -708,7 +785,8 @@
       ser[k] = { label: base.series[k].label, v: base.series[k].v.map(function (r) { return [r[0], r[1]]; }) };
     });
     const acct = ser.ACCT.v;
-    ["ACCTUSD", "FX", "CUM", "DJI", "SPX", "NDX", "TGT"].forEach(function (k) {
+    const idxKeys = IDX.filter((k) => ser[k]);
+    ["ACCTUSD", "FX", "CUM", "TGT"].forEach(function (k) {
       if (!ser[k]) ser[k] = { label: k, v: [] };
     });
     for (let p = 0; p < pts.length; p++) {
@@ -720,14 +798,16 @@
       if (!last || ymd > last[0]) {
         const f = priceAt("USDKRW", ds);
         const prevDs = last ? isoOf(last[0]) : HIST_START;
-        const fPrev = priceAt("USDKRW", prevDs) || f;
         const cum = ser.CUM.v.length ? ser.CUM.v[ser.CUM.v.length - 1][1] : 0;
-        ["DJI", "SPX", "NDX"].forEach(function (k) {
-          const arr = ser[k].v;
+        idxKeys.forEach(function (k) {
+          const arr = ser[k] && ser[k].v;
+          if (!arr) return;
           const lv = arr.length ? arr[arr.length - 1][1] : 0;
           const p0 = priceAt(k, prevDs);
           const p1 = priceAt(k, ds);
-          arr.push([ymd, Math.round(lv * (p0 > 0 ? p1 / p0 : 1) * (fPrev > 0 ? f / fPrev : 1))]);
+          const r0 = krwPer(BENCH[k].cur, prevDs);
+          const r1 = krwPer(BENCH[k].cur, ds);
+          arr.push([ymd, Math.round(lv * (p0 > 0 ? p1 / p0 : 1) * (r0 > 0 ? r1 / r0 : 1))]);
         });
         let t = 0;
         for (let i = 0; i < state.deposits.length; i++) {
@@ -774,6 +854,24 @@
     return HIST.local ? "저장된 계좌 기록" : "예시 계좌 기록";
   }
 
+  /* 계좌 기록(HIST)에 없는 지수 계열은 입출금 내역으로 채운다 —
+     공개 예시 기록은 다우·S&P500·나스닥100만 갖고 있어서, 코스피·코스닥·닛케이·상해·DAX를
+     타임머신 과거 화면에서 고르면 "0만원"이 되던 문제를 막는다. */
+  function ensureIdxSeries(base) {
+    if (!base || !base.series || !base.series.ACCT || !base.series.ACCT.v || !base.series.ACCT.v.length) return base;
+    const rows = base.series.ACCT.v;
+    IDX.forEach(function (k) {
+      if (base.series[k] && base.series[k].v && base.series[k].v.length) return;
+      const arr = [];
+      for (let i = 0; i < rows.length; i++) {
+        const v = idxValueKrw(k, isoOf(rows[i][0]));
+        arr.push([rows[i][0], isFinite(v) ? Math.round(v) : 0]);
+      }
+      base.series[k] = { label: BENCH[k].name, v: arr };
+    });
+    return base;
+  }
+
   function rebuildHistory() {
     USER_PTS = userPointList();
     // 월별 실제 기록(#seed= · 직접 저장)이 있으면 그 값을 그대로 쓰고, 없으면
@@ -786,7 +884,7 @@
     }
     if (!base && isExampleState() && PUBLIC_HIST) base = PUBLIC_HIST;
     if (!base) base = buildLocalHist(null);
-    if (base) HIST_BASE = base;
+    if (base) { ensureIdxSeries(base); HIST_BASE = base; }
     HIST = mergeUserPoints(HIST_BASE || HIST, USER_PTS);
     CHART.dirty = true;
   }
@@ -951,7 +1049,8 @@
     $("vsGap").innerHTML = '<span class="gap-a">' + (diff >= 0 ? "+" : "−") + fmt(Math.abs(diff)) + "</span>" +
       (gapStage ? '<span class="gap-s">' + (gapStage > 0 ? "+" : "−") + Math.abs(gapStage) + "단계</span>" : "");
 
-    const names = { DJI: "다우지수", SPX: "S&P 500", NDX: "나스닥 100", TGT: "목표 연이율" };
+    const names = {};
+    Object.keys(BENCH).forEach((k) => { names[k] = BENCH[k].name; });
     const whenLabel = isPast ? ymLabel(shownDate) + ", "
       : (pos - nowPos > 0.05 ? (2021 + Math.round(pos)) + "년, " : "지금 ");
     let vtext = whenLabel +
@@ -962,7 +1061,8 @@
         : "내 문명이 <b>" + fmt(Math.abs(diff)) + " " + (diff > 0 ? "앞서" : "뒤져") + "</b> 있습니다.");
     if (!isPast && pos - nowPos < 0.05) {
       let bestKey = null, bestVal = -Infinity;
-      ["DJI", "SPX", "NDX", "TGT"].forEach(function (k) {
+      IDX.concat(["TGT"]).forEach(function (k) {
+        if (!d.bench[k] || !isFinite(d.bench[k].krw)) return;
         if (d.bench[k].krw > bestVal) { bestVal = d.bench[k].krw; bestKey = k; }
       });
       if (bestKey) vtext += " 네 비교 중 가장 큰 문명은 <em>" + names[bestKey] + "(" + fmt(bestVal) + ")</em>입니다.";
@@ -1006,7 +1106,8 @@
     if (idxHost) {
       if (isPast) {
         const lv = [];
-        [["DJI", "다우"], ["SPX", "S&P 500"], ["NDX", "나스닥100"]].forEach(function (pair) {
+        [["DJI", "다우"], ["SPX", "S&P 500"], ["NDX", "나스닥100"], ["KOSPI", "코스피"],
+          ["N225", "닛케이"], ["SSE", "상해"], ["DAX", "DAX"]].forEach(function (pair) {
           const v = priceAt(pair[0], shownDate);
           if (isFinite(v)) lv.push("<span>" + pair[1] + "<b>" + nf(Math.round(v)) + "</b></span>");
         });
@@ -1023,16 +1124,24 @@
     drawChart();
   }
 
+  /* 그래프에 켠 지수 — 저장값을 IDX 순서로 정리하고, 시세가 없는 것은 빼다 */
+  function chartOnList() {
+    const on = Array.isArray(state.chartOn) ? state.chartOn : CHART_ON_DEFAULT;
+    return IDX.filter((k) => on.indexOf(k) >= 0 && seriesOf(k));
+  }
+
   function renderStrip(d) {
     const host = $("strip");
     const rows = [
       { key: "ME", name: "내 자산", icon: "👑", krw: state.currentValue, ret: d.myRet, stage: d.myStage, note: "지금" },
-      { key: "DJI", name: "다우지수", icon: "🏭", krw: d.bench.DJI.krw, ret: d.bench.DJI.ret, note: "구성 30종목" },
-      { key: "SPX", name: "S&P 500", icon: "📈", krw: d.bench.SPX.krw, ret: d.bench.SPX.ret, note: "미국 대형주" },
-      { key: "NDX", name: "나스닥 100", icon: "🚀", krw: d.bench.NDX.krw, ret: d.bench.NDX.ret, note: "기술주 중심" },
-      { key: "TGT", name: "목표 연이율", icon: "🎯", krw: d.bench.TGT.krw, ret: d.bench.TGT.ret, note: (state.targetRate * 100).toFixed(0) + "% 복리" },
     ];
-    const best = Math.max.apply(null, rows.map((r) => r.krw));
+    chartOnList().forEach(function (k) {
+      if (!d.bench[k]) return;
+      rows.push({ key: k, name: BENCH[k].name, icon: BENCH[k].icon, krw: d.bench[k].krw, ret: d.bench[k].ret, note: BENCH[k].note });
+    });
+    rows.push({ key: "TGT", name: "목표 연이율", icon: "🎯", krw: d.bench.TGT.krw, ret: d.bench.TGT.ret, note: (state.targetRate * 100).toFixed(0) + "% 복리" });
+    const best = Math.max.apply(null, rows.map((r) => (isFinite(r.krw) ? r.krw : -Infinity)));
+    host.classList.toggle("many", rows.length > 5);
     host.innerHTML = rows.map((r) => {
       const stage = stageOf(r.krw, d.th);
       const on = (r.key === "ME") || (r.key === state.benchmark);
@@ -1040,7 +1149,7 @@
         '<div class="nm"><span>' + r.icon + " " + r.name + '</span><em>' + r.note + '</em></div>' +
         '<div class="val">' + money(r.krw) + '</div>' +
         '<div class="row"><span class="' + (r.ret >= 0 ? "pos" : "neg") + '">' + pct(r.ret) + '</span>' +
-        '<span class="stg">' + stage + '단계 ' + stageName(stage).ko + '</span>' +
+        '<span class="stg">' + (isFinite(r.krw) ? stage + '단계 ' + stageName(stage).ko : '시세 없음') + '</span>' +
         (r.krw >= best ? '<span class="lead">👑 LEAD</span>' : '') +
         '</div></div>';
     }).join("");
@@ -1054,7 +1163,9 @@
 
   /* =======================================================================
      자산·지수 흐름 그래프 — 2021년 투자 시작 → 지금(저장한 날짜까지)
-     내 자산은 굵은 금빛, 다우·S&P500·나스닥100은 가는 색선
+     내 자산은 금빛, 비교 지수는 지수별 색의 가는 선
+     · 칩으로 비교할 지수를 자유롭게 켜고 끈다(개수 제한 없음)
+     · S&P 500 고점 대비 하락률로 조정/약세/침체기를 배경 음영으로 깐다
      ======================================================================= */
   const CHART = { data: null, dirty: true, leg: [], canvas: null };
 
@@ -1098,29 +1209,140 @@
     return pts[Math.max(0, hi)][1];
   }
 
+  /* ---------- 지수 선택 칩 ---------- */
+  function renderPicks() {
+    const host = $("chPicks");
+    if (!host) return;
+    const on = chartOnList();
+    let html = '<span class="pch on fixed"><i style="background:#ffe082"></i>내 자산</span>';
+    html += IDX.map(function (k) {
+      if (!seriesOf(k)) return "";
+      const isOn = on.indexOf(k) >= 0;
+      return '<button type="button" class="pch' + (isOn ? " on" : "") + '" data-k="' + k +
+        '" aria-pressed="' + isOn + '" aria-label="' + BENCH[k].name + ' 그래프에 비교"><i style="background:' + BENCH[k].color + '"></i>' +
+        (BENCH[k].short || BENCH[k].name) + '</button>';
+    }).join("");
+    host.innerHTML = html;
+    Array.prototype.forEach.call(host.querySelectorAll("button.pch"), function (b) {
+      b.addEventListener("click", function () { toggleChartIdx(b.getAttribute("data-k")); });
+    });
+  }
+
+  function toggleChartIdx(k) {
+    if (IDX.indexOf(k) < 0) return;
+    const on = chartOnList();
+    const i = on.indexOf(k);
+    if (i >= 0) on.splice(i, 1); else on.push(k);
+    state.chartOn = IDX.filter(function (x) { return on.indexOf(x) >= 0; });
+    saveState();
+    chartBuild();
+    drawChart();
+  }
+
+  /* ---------- 침체·조정기 음영 ----------
+     S&P 500 이 직전 고점에서 얼마나 빠졌는지로 구간을 나눈다.
+       -10~-20% 조정(1) · -20~-30% 약세(2) · -30% 이하 침체(3) */
+  function drawdownBands() {
+    const s = seriesOf("SPX");
+    if (!s || !s.dates || s.dates.length < 30) return [];
+    const dts = s.dates, cl = s.close, n = dts.length;
+    // 5거래일 평균 — 종가의 하루짜리 요동을 걷어낸다
+    const sm = new Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      const c = Number(cl[i]);
+      acc += (isFinite(c) && c > 0) ? c : 0;
+      if (i >= 5) {
+        const old = Number(cl[i - 5]);
+        acc -= (isFinite(old) && old > 0) ? old : 0;
+      }
+      sm[i] = acc / Math.min(5, i + 1);
+    }
+    const cls = new Array(n).fill(0);
+    let peak = 0;
+    for (let i = 0; i < n; i++) {
+      const c = sm[i];
+      if (!(c > 0)) continue;
+      if (c > peak) peak = c;
+      const dd = peak > 0 ? c / peak - 1 : 0;
+      cls[i] = dd <= -0.30 ? 3 : dd <= -0.20 ? 2 : dd <= -0.10 ? 1 : 0;
+    }
+    // 열거래일도 못 가는 단계 변화는 앞 단계에 묻는다 — 음영이 바코드처럼 보이지 않게
+    const MINRUN = 10;
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      let i2 = 0;
+      while (i2 < n) {
+        let j2 = i2;
+        while (j2 + 1 < n && cls[j2 + 1] === cls[i2]) j2++;
+        if (j2 - i2 + 1 < MINRUN) {
+          const prev = i2 > 0 ? cls[i2 - 1] : null;
+          const next = j2 + 1 < n ? cls[j2 + 1] : null;
+          const to = (prev !== null) ? prev : next;
+          if (to !== null && to !== cls[i2]) {
+            for (let k = i2; k <= j2; k++) cls[k] = to;
+            changed = true;
+          }
+        }
+        i2 = j2 + 1;
+      }
+      if (!changed) break;
+    }
+    const out = [];
+    let i = 0;
+    while (i < n) {
+      if (cls[i] === 0) { i++; continue; }
+      let j = i;
+      while (j + 1 < n && cls[j + 1] > 0) j++;
+      // 닷새도 못 가는 스침은 음영으로 남기지 않는다(화면만 어수선해진다)
+      if (j - i + 1 >= 5) {
+        let a = i;
+        while (a <= j) {
+          let b = a;
+          while (b + 1 <= j && cls[b + 1] === cls[a]) b++;
+          const nextIdx = Math.min(n - 1, b + 1);
+          out.push({
+            t0: Date.parse(dts[a] + "T00:00:00Z"),
+            t1: Date.parse(dts[nextIdx] + "T00:00:00Z") + (b + 1 > n - 1 ? 864e5 : 0),
+            lvl: cls[a],
+          });
+          a = b + 1;
+        }
+      }
+      i = j + 1;
+    }
+    return out;
+  }
+
   function chartBuild() {
     const host = $("chLegend");
     const s = HIST && HIST.series;
+    renderPicks();
     if (!s || !s.ACCT || !s.ACCT.v.length) { CHART.data = null; return; }
-    // 원화 보기는 그대로, 달러 보기는 그 날짜의 원/달러로 환산한다 —
-    // 네 계열(내 자산·다우·S&P500·나스닥100) 모두 같은 기준이라 서로 어긋나지 않는다.
+    // 원화 보기는 그대로, 달러 보기는 그 날짜의 원/달러로 환산한다.
+    // 모든 지수를 같은 기준(원 또는 달러)으로 놓아야 서로 어긋나지 않는다.
     const usd = state.ccy === "USD";
-    // 네 선 모두 같은 얇은 두께(0.85) — 내 자산만 굵게 보이던 차이를 없앤다
-    const defs = [
-      { key: "ACCT", name: "내 자산", color: "#ffe082", width: 0.85, mine: true },
-      { key: "DJI", name: "다우지수", color: "#8ec5ff", width: 0.85 },
-      { key: "SPX", name: "S&P 500", color: "#cbb3ff", width: 0.85 },
-      { key: "NDX", name: "나스닥 100", color: "#6ff7e8", width: 0.85 },
-    ];
+    const acct = s.ACCT.v;
+    const defs = [{ key: "ACCT", name: "내 자산", color: "#ffe082", width: 0.85, mine: true }];
+    chartOnList().forEach(function (k) {
+      defs.push({ key: k, name: BENCH[k].name, color: BENCH[k].color, width: 0.85 });
+    });
     let x0 = Infinity, x1 = -Infinity, yMax = 0;
     const ser = defs.map(function (def) {
-      const src = (s[def.key] && s[def.key].v) ? s[def.key].v : [];
       const pts = [];
-      for (let i = 0; i < src.length; i++) {
-        const t = ymdToMs(src[i][0]);
-        const raw = Number(src[i][1]);
-        const f = usd ? fxAt(isoOf(src[i][0])) : 0;
-        const v = usd ? raw / (f > 0 ? f : 1) : raw;
+      for (let i = 0; i < acct.length; i++) {
+        const t = ymdToMs(acct[i][0]);
+        const ds = isoOf(acct[i][0]);
+        let v;
+        if (def.mine) {
+          const raw = Number(acct[i][1]);
+          v = usd ? raw / (fxAt(ds) > 0 ? fxAt(ds) : 1) : raw;
+        } else {
+          // 지수는 그 지수의 통화로 매겨진 값 — 입출금대로 샀다고 보고 원화로 평가한 뒤,
+          // 달러 보기에서는 그 날짜의 환율로 나눈다(원화 보기와 같은 자산을 다르게 보는 것뿐)
+          const raw = idxValueKrw(def.key, ds);
+          v = usd ? raw / (fxAt(ds) > 0 ? fxAt(ds) : 1) : raw;
+        }
         if (!isFinite(t) || !isFinite(v)) continue;
         if (t < x0) x0 = t;
         if (t > x1) x1 = t;
@@ -1130,7 +1352,7 @@
       return { key: def.key, name: def.name, color: def.color, width: def.width, mine: !!def.mine, pts: pts };
     });
     if (!isFinite(x0) || !isFinite(x1) || !ser[0].pts.length) { CHART.data = null; return; }
-    CHART.data = { ser: ser, x0: x0, x1: x1, yMax: niceMax(yMax * 1.06) || 1, usd: usd };
+    CHART.data = { ser: ser, x0: x0, x1: x1, yMax: niceMax(yMax * 1.06) || 1, usd: usd, dd: drawdownBands() };
     if (host) {
       host.innerHTML = ser.map(function (s2, i) {
         return '<div class="ch-item' + (s2.mine ? " mine" : "") + '">' +
@@ -1139,7 +1361,7 @@
       CHART.leg = Array.prototype.map.call(host.querySelectorAll(".ch-item b"), function (b) { return b; });
     }
     if ($("chRange")) {
-      const endYmd = s.ACCT.v[s.ACCT.v.length - 1][0];
+      const endYmd = acct[acct.length - 1][0];
       $("chRange").textContent = "2021년 투자 시작 → " + ymLabel(isoOf(endYmd));
     }
   }
@@ -1208,6 +1430,23 @@
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
       ctx.fillStyle = "rgba(147,166,191,.7)";
       ctx.fillText(String(yv), x, padT + ph + 6);
+    }
+
+    /* 침체·조정기 음영 — 선보다 뒤에, 아주 엷게. 단계가 깊을수록 진해진다 */
+    if (D.dd && D.dd.length) {
+      const fill = { 1: "rgba(146,178,214,.085)", 2: "rgba(237,194,115,.105)", 3: "rgba(231,115,95,.14)" };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT, Math.max(0, cx - padL), ph);
+      ctx.clip();
+      for (let i = 0; i < D.dd.length; i++) {
+        const b = D.dd[i];
+        const bx0 = X(b.t0), bx1 = X(b.t1);
+        if (bx1 < padL || bx0 > cx) continue;
+        ctx.fillStyle = fill[b.lvl] || fill[1];
+        ctx.fillRect(bx0, padT, Math.max(1, bx1 - bx0), ph);
+      }
+      ctx.restore();
     }
 
     /* 커서까지만 그린다 — 시뮬레이션 때 2021년부터 차오르는 효과 */
@@ -1379,6 +1618,12 @@
 
   function setBenchmark(key) {
     state.benchmark = key;
+    // 비교 대상을 골랐는데 그래프에 그 선이 없으면 답답하다 — 같이 켜 준다
+    if (key !== "TGT" && IDX.indexOf(key) >= 0 && chartOnList().indexOf(key) < 0) {
+      const on = chartOnList();
+      on.push(key);
+      state.chartOn = IDX.filter((x) => on.indexOf(x) >= 0);
+    }
     saveState();
     Array.prototype.forEach.call($("benchTabs").children, (b) => {
       b.classList.toggle("on", b.getAttribute("data-b") === key);
@@ -1776,6 +2021,9 @@
     get derived() { return derived; },
     bench: (k) => setBenchmark(k),
     ccy: (c) => { state.ccy = c; saveState(); syncCcy(); renderAll(); },
+    idx: (k) => toggleChartIdx(k),
+    get chartOn() { return chartOnList(); },
+    get bands() { return CHART.data ? CHART.data.dd : null; },
     years: (y) => { state.tmPos = Number(y); renderAll(); },
     pos: (y) => { state.tmPos = Number(y); renderAll(); },
     mode: (m) => { state.tmMode = m; saveState(); renderAll(); },

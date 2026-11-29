@@ -268,6 +268,8 @@ body::before {
 .strip-card .pos { color: #8ff0c8; font-weight: 700; }
 .strip-card .neg { color: #ff9c8b; font-weight: 700; }
 .strip-card .lead { margin-left: auto; font-size: 9.5px; color: var(--gold); letter-spacing: .1em; white-space: nowrap; }
+/* 비교 지수를 여러 개 켰을 때 — 카드 수에 맞춰 줄을 채운다 */
+.strip.many { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 /* ---------- 자산·지수 흐름 그래프 ---------- */
 .chartcard {
@@ -298,6 +300,32 @@ body::before {
 .ch-wrap { position: relative; width: 100%; height: clamp(190px, 25vw, 288px); }
 .ch-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ch-foot { font-size: 10.5px; color: var(--muted); margin-top: 6px; letter-spacing: .02em; }
+
+/* ---------- 지수 선택 칩 · 침체기 음영 범례 ---------- */
+.ch-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 9px; }
+.pch {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--sans); font-size: 11px; letter-spacing: .02em;
+  color: #8fa2ba; background: rgba(9, 16, 27, .55); border: 1px solid var(--line);
+  padding: 5px 9px; border-radius: 999px; cursor: pointer;
+  transition: color .16s, border-color .16s, background .16s;
+}
+.pch i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; opacity: .4; }
+.pch:hover { color: #e6eef8; border-color: rgba(150, 180, 210, .42); }
+.pch.on { color: #eef4fb; background: rgba(150, 180, 210, .13); border-color: rgba(150, 180, 210, .42); }
+.pch.on i { opacity: 1; box-shadow: 0 0 8px rgba(255, 255, 255, .2); }
+.pch.fixed { color: #ffe9b8; border-color: rgba(237, 194, 115, .4); background: rgba(237, 194, 115, .1); cursor: default; }
+.pch.fixed i { opacity: 1; }
+.ch-dd {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px;
+  margin-top: 7px; font-size: 10px; color: var(--muted); letter-spacing: .02em;
+}
+.ch-dd span { display: inline-flex; align-items: center; gap: 5px; }
+.ch-dd i { width: 16px; height: 9px; border-radius: 2px; display: inline-block; }
+.ch-dd .d1 { background: rgba(142, 170, 206, .45); }
+.ch-dd .d2 { background: rgba(237, 194, 115, .5); }
+.ch-dd .d3 { background: rgba(231, 115, 95, .55); }
+.ch-dd em { font-style: normal; color: #7f92ab; }
 
 /* ---------- 타임머신 ---------- */
 .tm { padding: 18px 20px 16px; margin-bottom: 16px; }
