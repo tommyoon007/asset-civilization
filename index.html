@@ -6,16 +6,16 @@
 <title>자산 문명 — 18단계 문명으로 보는 내 자산</title>
 <meta name="description" content="내 자산이 문명이라면 지금 몇 단계일까? 다우·S&amp;P500·나스닥100과 헥사곤 디오라마로 비교하는 자산 문명 게임." />
 <meta name="theme-color" content="#0b1524" />
-<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795986112" />
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795986112" />
-<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795986112" />
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795986112" />
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1795987464" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1795987464" />
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1795987464" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1795987464" />
 <link rel="manifest" href="./manifest-v2.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="자산문명" />
-<link rel="stylesheet" href="styles.css?v=assetciv-1795986112" />
+<link rel="stylesheet" href="styles.css?v=assetciv-1795987464" />
 </head>
 <body>
 
@@ -117,6 +117,21 @@
   <!-- 요약 스트립 -->
   <section class="strip" id="strip"></section>
 
+  <!-- 월가 거장 수익률 도장 깨기 -->
+  <section class="dojo" id="dojo">
+    <div class="dj-head">
+      <h2>🥋 월가 거장 수익률 도장 깨기</h2>
+      <span class="dj-badge" id="djBadge">0 / 19명 격파</span>
+    </div>
+    <div class="dj-bar" id="djBar" role="img" aria-label="거장 격파 진행 상황"></div>
+    <div class="dj-meta">
+      <span class="dj-basis" id="djBasis">₩ 원화 · 내 연복리 —</span>
+      <span class="dj-next" id="djNext">—</span>
+    </div>
+    <div class="dj-list" id="djList"></div>
+    <p class="dj-foot">거장들의 연환산 수익률(수수료 반영 후 공개 기록)과 내 계좌의 연복리(XIRR)를 같은 자로 비교합니다. 펀드·기간이 달라 단순 비교이며 투자 권유가 아닙니다.</p>
+  </section>
+
   <!-- 자산·지수 흐름 그래프 -->
   <section class="chartcard" id="chartCard">
     <div class="ch-head">
@@ -146,7 +161,8 @@
         <div class="tm-plays">
           <button id="tmPlay" class="btn play" aria-label="2021년 투자 시작부터 지금까지 문명과 그래프를 재생">▶ 시뮬레이션</button>
           <button id="tmPlayFuture" class="btn play future" aria-label="2021년 투자 시작부터 2051년 목표까지 문명과 그래프를 재생">▶ 미래까지</button>
-        </div>      </div>
+        </div>
+      </div>
     </div>
     <div class="tm-rail">
       <input type="range" id="tmSlider" min="0" max="30" step="0.1" value="5.9" aria-label="연도 (2021년~2051년)" />
@@ -256,8 +272,8 @@
   </div>
 </dialog>
 
-<script src="js/diorama.js?v=assetciv-1795986112"></script>
-<script src="js/app.js?v=assetciv-1795986112"></script>
+<script src="js/diorama.js?v=assetciv-1795987464"></script>
+<script src="js/app.js?v=assetciv-1795987464"></script>
 <script>
   // PWA: 서비스 워커 등록 (오프라인 실행 · 홈 화면 설치)
   if ("serviceWorker" in navigator) {

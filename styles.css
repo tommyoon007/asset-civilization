@@ -271,6 +271,94 @@ body::before {
 /* 비교 지수를 여러 개 켰을 때 — 카드 수에 맞춰 줄을 채운다 */
 .strip.many { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
+/* ---------- 월가 거장 수익률 도장 깨기 ---------- */
+.dojo {
+  position: relative;
+  background: linear-gradient(180deg, rgba(26, 39, 58, .78), rgba(14, 23, 37, .82));
+  border: 1px solid rgba(237, 194, 115, .22);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .07);
+  padding: 16px 18px 14px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.dj-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px 12px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.dj-head h2 {
+  margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600;
+  letter-spacing: .04em; color: #f3e7cf;
+}
+.dj-badge {
+  font-size: 11px; font-weight: 700; letter-spacing: .03em; white-space: nowrap;
+  color: #241a06; background: linear-gradient(180deg, #f6dfa8, #d3a556);
+  border: 1px solid rgba(255, 240, 200, .5); border-radius: 999px; padding: 4px 11px;
+  box-shadow: 0 0 16px rgba(237, 194, 115, .3); font-variant-numeric: tabular-nums;
+}
+.dj-badge.full { color: #08211c; background: linear-gradient(180deg, #9dffe0, #46c8a9); border-color: rgba(160, 255, 225, .55); }
+.dj-bar { display: flex; gap: 3px; height: 7px; margin-bottom: 9px; }
+.dj-bar i { flex: 1 1 0; min-width: 0; border-radius: 99px; background: rgba(150, 180, 210, .16); }
+.dj-bar i.on { background: linear-gradient(180deg, #f6dfa8, #c89441); box-shadow: 0 0 8px rgba(237, 194, 115, .35); }
+.dj-bar i.next { background: rgba(231, 115, 95, .58); box-shadow: 0 0 8px rgba(231, 115, 95, .28); }
+.dj-meta {
+  display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap;
+  margin-bottom: 10px; font-size: 11px;
+}
+.dj-basis {
+  color: #f3e2bb; background: rgba(237, 194, 115, .1);
+  border: 1px solid rgba(237, 194, 115, .35); border-radius: 999px;
+  padding: 3px 9px; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.dj-next { color: var(--muted); font-variant-numeric: tabular-nums; }
+.dj-next b { color: #ffb9a9; font-weight: 700; }
+.dj-next em { font-style: normal; color: var(--gold); font-weight: 700; }
+.dj-list { display: flex; flex-direction: column; gap: 2px; }
+.dj-row {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) 58px 116px;
+  align-items: center; gap: 8px; padding: 7px 9px;
+  border: 1px solid transparent; border-radius: 11px;
+  transition: background .2s, border-color .2s;
+}
+.dj-who { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; min-width: 0; }
+.dj-no { font-size: 10px; letter-spacing: .06em; color: #7f92ab; font-variant-numeric: tabular-nums; }
+.dj-name {
+  font-family: var(--serif); font-size: 13.5px; font-weight: 600; letter-spacing: .02em;
+  color: #f4e8cf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dj-fund {
+  font-style: normal; font-size: 10.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dj-rate {
+  font-family: var(--serif); font-size: 14.5px; text-align: right; color: #e9dcc0;
+  font-variant-numeric: tabular-nums;
+}
+.dj-st {
+  font-size: 10.5px; text-align: right; color: #93a6bf; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dj-st b { font-weight: 700; }
+.dj-row.beat { background: rgba(90, 217, 193, .045); }
+.dj-row.beat .dj-st { color: #6fd8bd; }
+.dj-row.beat .dj-no { color: rgba(237, 194, 115, .85); }
+.dj-row.next {
+  background: linear-gradient(90deg, rgba(231, 115, 95, .16), rgba(231, 115, 95, .02));
+  border-color: rgba(231, 115, 95, .4);
+}
+.dj-row.next .dj-name { color: #ffe7df; }
+.dj-row.next .dj-st { color: #ffb9a9; }
+.dj-row.me {
+  background: linear-gradient(90deg, rgba(237, 194, 115, .2), rgba(14, 23, 37, .5));
+  border-color: rgba(237, 194, 115, .55); box-shadow: 0 0 22px rgba(237, 194, 115, .12);
+  margin: 4px 0;
+}
+.dj-row.me .dj-no { color: var(--gold); }
+.dj-row.me .dj-name { color: #fff3da; }
+.dj-row.me .dj-rate { color: #ffe9b8; font-weight: 700; }
+.dj-row.me .dj-st { color: var(--gold); font-weight: 700; letter-spacing: .02em; }
+.dj-foot { font-size: 10.5px; color: var(--muted); margin: 10px 0 0; letter-spacing: .02em; line-height: 1.6; }
+
 /* ---------- 자산·지수 흐름 그래프 ---------- */
 .chartcard {
   position: relative;
@@ -523,6 +611,19 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .tm-out { grid-template-columns: 1fr; }
   .amount { font-size: 34px; }
   .cap-name b { font-size: 14.5px; }
+  /* 도장 깨기 — 이름/연이율 한 줄, 펀드/상태 다음 줄 */
+  .dojo { padding: 14px 13px 12px; }
+  .dj-head h2 { font-size: 15.5px; }
+  .dj-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-areas: "no who rate" "no st st";
+    row-gap: 3px; column-gap: 8px; padding: 8px;
+  }
+  .dj-no { grid-area: no; align-self: start; padding-top: 2px; }
+  .dj-who { grid-area: who; }
+  .dj-rate { grid-area: rate; }
+  .dj-st { grid-area: st; justify-self: end; }
+  .dj-foot { font-size: 10px; }
 }
 @media (max-width: 460px) {
   .hdr { gap: 8px; }
@@ -551,6 +652,13 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .ch-legend { gap: 4px 10px; }
   .ch-item { font-size: 10.5px; }
   .ch-item.mine b { font-size: 12px; }
+  /* 도장 깨기 — 390px에서 배지·기준 칩이 한 줄에 겹치지 않게 */
+  .dj-head h2 { font-size: 14.5px; letter-spacing: .01em; }
+  .dj-badge { font-size: 9.5px; padding: 3px 8px; }
+  .dj-basis { font-size: 10.5px; padding: 3px 8px; }
+  .dj-next { font-size: 10.5px; }
+  .dj-name { font-size: 13px; }
+  .dj-rate { font-size: 14px; }
 }
 
 @media (min-width: 1500px) {

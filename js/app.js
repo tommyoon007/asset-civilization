@@ -1210,6 +1210,110 @@
   }
 
   /* =======================================================================
+     🥋 월가 거장 수익률 도장 깨기
+     · 거장들의 공개된 연환산 수익률을 오름차순으로 늘어놓고,
+       내 계좌의 연복리(XIRR)를 같은 자로 비교한다.
+     · ₩ 원화 보기 = 원화 XIRR, $ 달러 보기 = 달러 XIRR (통화 전환하면 함께 바뀐다)
+     ======================================================================= */
+  const GURUS = [
+    { n: "빌 애크먼", f: "Pershing Square · 최근 10년", r: 11.0 },
+    { n: "레이 달리오", f: "Bridgewater · 1991~2022", r: 11.4 },
+    { n: "존 케인스", f: "King's College · 1928~1945", r: 13.2 },
+    { n: "존 네프", f: "Vanguard Windsor · 1964~1995", r: 13.7 },
+    { n: "존 템플턴", f: "Templeton Growth · 1954~1992", r: 14.5 },
+    { n: "월터 슐로스", f: "Walter Schloss · 47년 순수익률", r: 15.3 },
+    { n: "빌 밀러", f: "Legg Mason Value · 1991~2005", r: 16.4 },
+    { n: "세스 클라만", f: "Baupost · 30년+", r: 17.0 },
+    { n: "하워드 막스", f: "Oaktree 부실채권 · 22년", r: 19.0 },
+    { n: "찰리 멍거", f: "Wheeler, Munger · 1962~1975", r: 19.8 },
+    { n: "워런 버핏", f: "Berkshire · 1965~2024", r: 19.9 },
+    { n: "벤저민 그레이엄", f: "Graham-Newman · 1936~1956", r: 20.0 },
+    { n: "조엘 그린블라트", f: "마법공식 · 1988~2009", r: 23.8 },
+    { n: "마이클 버리", f: "Scion Capital · 2000~2008", r: 24.8 },
+    { n: "데이비드 테퍼", f: "Appaloosa · 1993년~", r: 25.0 },
+    { n: "조지 소로스", f: "Quantum Fund · 1969~2002", r: 28.6 },
+    { n: "피터 린치", f: "Magellan Fund · 1977~1990", r: 29.2 },
+    { n: "스탠리 드러켄밀러", f: "Duquesne · 1981~2010", r: 30.0 },
+    { n: "짐 사이먼스", f: "Medallion Fund · 1988~2018", r: 40.0 },
+  ];
+
+  // 지금 보기(통화)의 내 연복리를 %로 돌려준다
+  function dojoMine(d) {
+    const r = (state.ccy === "USD" && isFinite(d.myXirrUsd)) ? d.myXirrUsd : d.myXirr;
+    return isFinite(r) ? r * 100 : 0;
+  }
+
+  function dojoInfo(d) {
+    const my = dojoMine(d);
+    let beaten = 0;
+    GURUS.forEach((g) => { if (my > g.r + 1e-9) beaten += 1; });
+    const next = GURUS.find((g) => g.r > my + 1e-9) || null;
+    return { my, beaten, next, total: GURUS.length, ccy: state.ccy };
+  }
+
+  function renderDojo(d) {
+    const list = $("djList");
+    if (!list) return;
+    const info = dojoInfo(d);
+    const my = info.my, next = info.next;
+    const usd = state.ccy === "USD";
+    const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+    const badge = $("djBadge");
+    badge.textContent = info.beaten + " / " + info.total + "명 격파";
+    badge.classList.toggle("full", info.beaten >= info.total);
+
+    $("djBasis").textContent = (usd ? "$ 달러" : "₩ 원화") + " · 내 연복리 " + f1(my) + "%";
+
+    const nextEl = $("djNext");
+    if (next) {
+      nextEl.innerHTML = (info.beaten ? "🔥 다음 관문" : "🔥 첫 관문") + " · " + next.n + " " +
+        f1(next.r) + "% — <b>" + f1(next.r - my) + "%p</b> 남음";
+    } else {
+      nextEl.innerHTML = "<em>🏆 전원 격파!</em> 거장 " + info.total + "명을 모두 넘었습니다";
+    }
+
+    const bar = $("djBar");
+    bar.innerHTML = GURUS.map((g, i) =>
+      '<i class="' + (i < info.beaten ? "on" : (g === next ? "next" : "")) + '"></i>').join("");
+    bar.setAttribute("aria-label", "거장 " + info.total + "명 중 " + info.beaten + "명 격파" +
+      (next ? ", 다음 관문 " + next.n : ""));
+
+    const rows = [];
+    // 도장 순서: 격파한 거장들 → 내 자리 → 다음 관문 이하 거장들
+    const entries = GURUS.map((g, i) => ({ g: g, i: i }));
+    entries.splice(info.beaten, 0, { me: true });
+    entries.forEach((e, k) => {
+      const order = (k + 1 < 10 ? "0" : "") + (k + 1);
+      if (e.me) {
+        rows.push(
+          '<div class="dj-row me">' +
+          '<span class="dj-no">' + order + '</span>' +
+          '<span class="dj-who"><b class="dj-name">👑 나의 연복리</b>' +
+          '<em class="dj-fund">지금 · ' + (usd ? "$ 달러" : "₩ 원화") + ' 기준</em></span>' +
+          '<span class="dj-rate">' + f1(my) + '%</span>' +
+          '<span class="dj-st">내 위치</span>' +
+          '</div>');
+        return;
+      }
+      const g = e.g;
+      const beat = e.i < info.beaten;
+      const isNext = g === next;
+      const diff = Math.abs(g.r - my);
+      rows.push(
+        '<div class="dj-row ' + (beat ? "beat" : (isNext ? "next" : "wait")) + '">' +
+        '<span class="dj-no">' + order + '</span>' +
+        '<span class="dj-who"><b class="dj-name">' + g.n + '</b>' +
+        '<em class="dj-fund">' + g.f + '</em></span>' +
+        '<span class="dj-rate">' + f1(g.r) + '%</span>' +
+        '<span class="dj-st">' + (beat ? "✅ 격파 <b>+" : (isNext ? "🔥 다음 <b>−" : "대기 <b>−")) +
+          f1(diff) + '%p</b></span>' +
+        '</div>');
+    });
+    list.innerHTML = rows.join("");
+  }
+
+  /* =======================================================================
      자산·지수 흐름 그래프 — 2021년 투자 시작 → 지금(저장한 날짜까지)
      내 자산은 금빛, 비교 지수는 지수별 색의 가는 선
      · 칩으로 비교할 지수를 자유롭게 켜고 끈다(개수 제한 없음)
@@ -1712,6 +1816,7 @@
     CHART.dirty = true;
     renderArena(d);
     renderStrip(d);
+    renderDojo(d);
     window.__app = { state: d.state || state, derived: d };
   }
 
@@ -2138,6 +2243,18 @@
     get store() {
       const o = readHistStore();
       return o ? { end: o.end, n: o.acct.length, user: (o.user || []).slice() } : null;
+    },
+    // 도장 깨기 검증 — 지금 보기 기준 내 연복리·격파 수·다음 관문
+    get dojo() {
+      const info = dojoInfo(derived);
+      return {
+        ccy: info.ccy, my: info.my, beaten: info.beaten, total: info.total,
+        next: info.next ? { n: info.next.n, r: info.next.r } : null,
+        rows: ($("djList") ? $("djList").children.length : 0),
+        badge: $("djBadge") ? $("djBadge").textContent : "",
+        basis: $("djBasis") ? $("djBasis").textContent : "",
+        nextText: $("djNext") ? $("djNext").textContent : "",
+      };
     },
     get rival() {
       return sceneRival ? {
