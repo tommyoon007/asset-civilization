@@ -339,6 +339,36 @@ body::before {
   font-variant-numeric: tabular-nums;
 }
 .dj-st b { font-weight: 700; }
+
+/* 공개시장 ↔ 사모·헤지/퀀트 — 행 왼쪽 색 띠 + 은은한 틴트 + 이름 옆 태그
+   (격파/다음 관문/내 자리 배경보다 먼저 선언해 그 강조가 이기게 둔다) */
+.dj-row.mk-pub { --mk: #7fb8ee; --mk-soft: rgba(127, 184, 238, .055); }
+.dj-row.mk-priv { --mk: #bd93f9; --mk-soft: rgba(189, 147, 249, .06); }
+.dj-row.mk-pub, .dj-row.mk-priv {
+  background: var(--mk-soft);
+  box-shadow: inset 3px 0 0 var(--mk);
+}
+.dj-tag {
+  font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: .04em;
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid currentColor; margin-left: -3px;
+}
+.dj-tag.pub { color: #9cc9f2; background: rgba(127, 184, 238, .12); }
+.dj-tag.priv { color: #c9a8fc; background: rgba(189, 147, 249, .12); }
+/* 범례 */
+.dj-legend {
+  display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap;
+  margin: 0 0 9px; font-size: 10.5px; line-height: 1.4;
+}
+.dj-lg { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.dj-lg.pub { --mk: #7fb8ee; }
+.dj-lg.priv { --mk: #bd93f9; }
+.dj-lg i {
+  width: 9px; height: 9px; border-radius: 3px; background: var(--mk);
+  box-shadow: 0 0 8px var(--mk); flex: 0 0 auto;
+}
+.dj-lg b { font-weight: 700; letter-spacing: .02em; color: #e2ecf8; }
+.dj-lg em { font-style: normal; color: #7f92ab; }
 .dj-row.beat { background: rgba(90, 217, 193, .045); }
 .dj-row.beat .dj-st { color: #6fd8bd; }
 .dj-row.beat .dj-no { color: rgba(237, 194, 115, .85); }
@@ -659,6 +689,9 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .dj-next { font-size: 10.5px; }
   .dj-name { font-size: 13px; }
   .dj-rate { font-size: 14px; }
+  .dj-tag { font-size: 8.5px; padding: 1px 5px; }
+  .dj-legend { gap: 3px 10px; }
+  .dj-lg em { font-size: 9.5px; }
 }
 
 @media (min-width: 1500px) {

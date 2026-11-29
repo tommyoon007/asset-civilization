@@ -1215,27 +1215,29 @@
        내 계좌의 연복리(XIRR)를 같은 자로 비교한다.
      · ₩ 원화 보기 = 원화 XIRR, $ 달러 보기 = 달러 XIRR (통화 전환하면 함께 바뀐다)
      ======================================================================= */
+  /* mk — 공개시장(pub: 공모펀드·상장주식) / 사모·헤지·퀀트(priv: 문턱이 있는 비공개 전략) */
   const GURUS = [
-    { n: "빌 애크먼", f: "Pershing Square · 최근 10년", r: 11.0 },
-    { n: "레이 달리오", f: "Bridgewater · 1991~2022", r: 11.4 },
-    { n: "존 케인스", f: "King's College · 1928~1945", r: 13.2 },
-    { n: "존 네프", f: "Vanguard Windsor · 1964~1995", r: 13.7 },
-    { n: "존 템플턴", f: "Templeton Growth · 1954~1992", r: 14.5 },
-    { n: "월터 슐로스", f: "Walter Schloss · 47년 순수익률", r: 15.3 },
-    { n: "빌 밀러", f: "Legg Mason Value · 1991~2005", r: 16.4 },
-    { n: "세스 클라만", f: "Baupost · 30년+", r: 17.0 },
-    { n: "하워드 막스", f: "Oaktree 부실채권 · 22년", r: 19.0 },
-    { n: "찰리 멍거", f: "Wheeler, Munger · 1962~1975", r: 19.8 },
-    { n: "워런 버핏", f: "Berkshire · 1965~2024", r: 19.9 },
-    { n: "벤저민 그레이엄", f: "Graham-Newman · 1936~1956", r: 20.0 },
-    { n: "조엘 그린블라트", f: "마법공식 · 1988~2009", r: 23.8 },
-    { n: "마이클 버리", f: "Scion Capital · 2000~2008", r: 24.8 },
-    { n: "데이비드 테퍼", f: "Appaloosa · 1993년~", r: 25.0 },
-    { n: "조지 소로스", f: "Quantum Fund · 1969~2002", r: 28.6 },
-    { n: "피터 린치", f: "Magellan Fund · 1977~1990", r: 29.2 },
-    { n: "스탠리 드러켄밀러", f: "Duquesne · 1981~2010", r: 30.0 },
-    { n: "짐 사이먼스", f: "Medallion Fund · 1988~2018", r: 40.0 },
+    { n: "빌 애크먼", f: "Pershing Square · 최근 10년", r: 11.0, mk: "priv" },
+    { n: "레이 달리오", f: "Bridgewater · 1991~2022", r: 11.4, mk: "priv" },
+    { n: "존 케인스", f: "King's College · 1928~1945", r: 13.2, mk: "pub" },
+    { n: "존 네프", f: "Vanguard Windsor · 1964~1995", r: 13.7, mk: "pub" },
+    { n: "존 템플턴", f: "Templeton Growth · 1954~1992", r: 14.5, mk: "pub" },
+    { n: "월터 슐로스", f: "Walter Schloss · 47년 순수익률", r: 15.3, mk: "pub" },
+    { n: "빌 밀러", f: "Legg Mason Value · 1991~2005", r: 16.4, mk: "pub" },
+    { n: "세스 클라만", f: "Baupost · 30년+", r: 17.0, mk: "priv" },
+    { n: "하워드 막스", f: "Oaktree 부실채권 · 22년", r: 19.0, mk: "priv" },
+    { n: "찰리 멍거", f: "Wheeler, Munger · 1962~1975", r: 19.8, mk: "pub" },
+    { n: "워런 버핏", f: "Berkshire · 1965~2024", r: 19.9, mk: "pub" },
+    { n: "벤저민 그레이엄", f: "Graham-Newman · 1936~1956", r: 20.0, mk: "pub" },
+    { n: "조엘 그린블라트", f: "마법공식 · 1988~2009", r: 23.8, mk: "pub" },
+    { n: "마이클 버리", f: "Scion Capital · 2000~2008", r: 24.8, mk: "priv" },
+    { n: "데이비드 테퍼", f: "Appaloosa · 1993년~", r: 25.0, mk: "priv" },
+    { n: "조지 소로스", f: "Quantum Fund · 1969~2002", r: 28.6, mk: "priv" },
+    { n: "피터 린치", f: "Magellan Fund · 1977~1990", r: 29.2, mk: "pub" },
+    { n: "스탠리 드러켄밀러", f: "Duquesne · 1981~2010", r: 30.0, mk: "priv" },
+    { n: "짐 사이먼스", f: "Medallion Fund · 1988~2018", r: 40.0, mk: "priv" },
   ];
+  const MK_LABEL = { pub: "공개시장", priv: "사모·헤지" };
 
   // 지금 보기(통화)의 내 연복리를 %로 돌려준다
   function dojoMine(d) {
@@ -1248,7 +1250,8 @@
     let beaten = 0;
     GURUS.forEach((g) => { if (my > g.r + 1e-9) beaten += 1; });
     const next = GURUS.find((g) => g.r > my + 1e-9) || null;
-    return { my, beaten, next, total: GURUS.length, ccy: state.ccy };
+    const pub = GURUS.filter((g) => g.mk === "pub").length;
+    return { my, beaten, next, total: GURUS.length, pub: pub, priv: GURUS.length - pub, ccy: state.ccy };
   }
 
   function renderDojo(d) {
@@ -1264,6 +1267,11 @@
     badge.classList.toggle("full", info.beaten >= info.total);
 
     $("djBasis").textContent = (usd ? "$ 달러" : "₩ 원화") + " · 내 연복리 " + f1(my) + "%";
+
+    // 범례 인원수 — 목록(GURUS)에서 바로 센다
+    const pubN = $("djPubN"), privN = $("djPrivN");
+    if (pubN) pubN.textContent = info.pub;
+    if (privN) privN.textContent = info.priv;
 
     const nextEl = $("djNext");
     if (next) {
@@ -1301,9 +1309,10 @@
       const isNext = g === next;
       const diff = Math.abs(g.r - my);
       rows.push(
-        '<div class="dj-row ' + (beat ? "beat" : (isNext ? "next" : "wait")) + '">' +
+        '<div class="dj-row mk-' + g.mk + ' ' + (beat ? "beat" : (isNext ? "next" : "wait")) + '">' +
         '<span class="dj-no">' + order + '</span>' +
         '<span class="dj-who"><b class="dj-name">' + g.n + '</b>' +
+        '<em class="dj-tag ' + g.mk + '">' + (MK_LABEL[g.mk] || "") + '</em>' +
         '<em class="dj-fund">' + g.f + '</em></span>' +
         '<span class="dj-rate">' + f1(g.r) + '%</span>' +
         '<span class="dj-st">' + (beat ? "✅ 격파 <b>+" : (isNext ? "🔥 다음 <b>−" : "대기 <b>−")) +
