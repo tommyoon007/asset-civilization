@@ -1548,37 +1548,57 @@
   /* =======================================================================
      시뮬레이션 — 2021년 투자 시작에서 지금까지 문명과 그래프를 함께 재생
      ======================================================================= */
-  // 재생 시간 — 2021년 → 지금까지 약 30초(단계와 곡선이 천천히 차오르게)
+  // 재생 시간 — 2021년 → 지금까지 약 30초, 2021년 → 2051년 목표까지 약 45초
+  // (단계와 곡선이 천천히 차오르게)
   const SIM_DUR_MS = 30000;
-  let sim = { on: false, paused: false, raf: 0, t0: 0, dur: SIM_DUR_MS, from: 0, to: 0, base: null, last: 0 };
+  const SIM_FUTURE_DUR_MS = 45000;
+  const SIM_BTN = {
+    now: { el: "tmPlay", idle: "▶ 시뮬레이션", aria: "2021년 투자 시작부터 지금까지 문명과 그래프를 재생" },
+    future: { el: "tmPlayFuture", idle: "▶ 미래까지", aria: "2021년 투자 시작부터 2051년 목표까지 문명과 그래프를 재생" },
+  };
+  // mode — 지금 재생/일시정지 중인 구간("now" 2021→지금, "future" 2021→2051)
+  let sim = { on: false, paused: false, done: null, mode: "now", raf: 0, t0: 0, dur: SIM_DUR_MS, from: 0, to: 0, base: null, last: 0 };
 
   function simLabel() {
-    const b = $("tmPlay");
-    if (!b) return;
-    if (sim.on) { b.textContent = "⏸ 일시정지"; b.classList.add("on"); }
-    else if (sim.paused) { b.textContent = "▶ 이어서"; b.classList.remove("on"); }
-    else { b.textContent = "▶ 시뮬레이션"; b.classList.remove("on"); }
-    b.setAttribute("aria-label", sim.on ? "시뮬레이션 일시정지" : "2021년 투자 시작부터 지금까지 문명과 그래프를 재생");
+    Object.keys(SIM_BTN).forEach(function (mode) {
+      const cfg = SIM_BTN[mode];
+      const b = $(cfg.el);
+      if (!b) return;
+      const playing = sim.on && sim.mode === mode;
+      const pausedHere = !sim.on && sim.paused && sim.mode === mode;
+      const doneHere = !sim.on && !sim.paused && sim.done === mode;
+      if (playing) { b.textContent = "⏸ 일시정지"; b.classList.add("on"); }
+      else if (pausedHere) { b.textContent = "▶ 이어서"; b.classList.remove("on"); }
+      else if (doneHere) { b.textContent = "▶ 다시 재생"; b.classList.remove("on"); }
+      else { b.textContent = cfg.idle; b.classList.remove("on"); }
+      b.setAttribute("aria-label", playing ? cfg.idle.replace("▶ ", "") + " 일시정지" : cfg.aria);
+    });
   }
   function simStop(keepPause) {
     if (sim.raf) cancelAnimationFrame(sim.raf);
     sim.raf = 0;
     sim.on = false;
     sim.paused = !!keepPause;
+    if (!keepPause) sim.done = null;   // 슬라이더를 만지거나 다른 모드로 갈아탈 때는 처음 상태로
     simLabel();
   }
-  function simStart(fromPos) {
+  function simStart(mode, fromPos) {
     const d = compute();
     if (!HIST || !(d.nowPos > 0.05)) return;
+    const to = mode === "future" ? TM_YEARS : d.nowPos;
     sim.base = d;
-    sim.to = d.nowPos;
-    sim.from = Math.max(0, Math.min(d.nowPos, Number(fromPos) || 0));
+    sim.mode = mode === "future" ? "future" : "now";
+    sim.to = to;
+    sim.from = Math.max(0, Math.min(to, Number(fromPos) || 0));
     const remaining = Math.max(0.02, sim.to - sim.from);
-    sim.dur = Math.max(1200, SIM_DUR_MS * (remaining / sim.to));
+    const full = sim.mode === "future" ? SIM_FUTURE_DUR_MS : SIM_DUR_MS;
+    const span = sim.mode === "future" ? TM_YEARS : Math.max(to, 0.02);
+    sim.dur = Math.max(1200, full * (remaining / span));
     sim.t0 = performance.now();
     sim.last = 0;
     sim.on = true;
     sim.paused = false;
+    sim.done = null;
     state.tmPos = sim.from;
     const sEl = $("tmSlider");
     if (sEl) sEl.value = String(sim.from);
@@ -1600,23 +1620,29 @@
       sim.on = false;
       sim.raf = 0;
       sim.paused = false;
+      sim.done = sim.mode;
       state.tmPos = sim.to;
       if (sEl) sEl.value = String(sim.to);
       renderArena(sim.base);
       simLabel();
-      const b = $("tmPlay");
-      if (b) b.textContent = "▶ 다시 재생";
       return;
     }
     sim.raf = requestAnimationFrame(simTick);
   }
-  function simToggle() {
-    if (sim.on) { simStop(true); return; }
+  function simToggle(mode) {
+    mode = mode === "future" ? "future" : "now";
+    // 한쪽이 재생 중이면 먼저 멈춘다 — 다른 쪽을 누르면 새 모드로 처음부터
+    if (sim.on) {
+      if (sim.mode === mode) { simStop(true); return; }
+      simStop(false);
+      simStart(mode, 0);
+      return;
+    }
     const d = compute();
-    const nowPos = d.nowPos;
+    const to = mode === "future" ? TM_YEARS : d.nowPos;
     const cur = Number(state.tmPos);
-    if (sim.paused && isFinite(cur) && cur > 0.02 && cur < nowPos - 0.05) simStart(cur);
-    else simStart(0);
+    if (sim.paused && sim.mode === mode && isFinite(cur) && cur > 0.02 && cur < to - 0.05) simStart(mode, cur);
+    else simStart(mode, 0);
   }
 
   function setBenchmark(key) {
@@ -1840,7 +1866,8 @@
       state.tmPos = Number(e.target.value);
       renderArena(compute());
     });
-    $("tmPlay").addEventListener("click", simToggle);
+    $("tmPlay").addEventListener("click", () => simToggle("now"));
+    if ($("tmPlayFuture")) $("tmPlayFuture").addEventListener("click", () => simToggle("future"));
     Array.prototype.forEach.call($("tmMode").children, (b) => {
       b.addEventListener("click", () => {
         state.tmMode = b.getAttribute("data-m");
@@ -2055,9 +2082,11 @@
         h: $("cvChart") ? $("cvChart").height : 0,
       };
     },
-    sim: () => ({ on: sim.on, paused: sim.paused, pos: state.tmPos, nowPos: derived.nowPos,
+    sim: () => ({ on: sim.on, paused: sim.paused, done: sim.done, mode: sim.mode, from: sim.from, to: sim.to,
+      pos: state.tmPos, nowPos: derived.nowPos,
       stage: sceneMine ? sceneMine.stage : null, rivalStage: sceneRival ? sceneRival.stage : null }),
-    play: () => simToggle(),
+    play: () => simToggle("now"),
+    playFuture: () => simToggle("future"),
     record: (d, v) => saveUserRecord(d, v),
     delRecord: (d) => { deleteUserRecord(ymdOf(d)); if ($("recList")) renderRecList(); },
     get userPts() { return USER_PTS.slice(); },

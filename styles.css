@@ -331,6 +331,7 @@ body::before {
 .tm { padding: 18px 20px 16px; margin-bottom: 16px; }
 .tm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tm-tools .tm-mode { flex-wrap: nowrap; }
+.tm-plays { display: flex; align-items: center; gap: 8px; }
 .btn.play {
   background: linear-gradient(180deg, #f0cd88, #c89441);
   color: #241a08; font-weight: 800; border-color: rgba(255, 255, 255, .3);
@@ -339,6 +340,13 @@ body::before {
 }
 .btn.play:hover { background: linear-gradient(180deg, #ffe0a2, #d9a44d); }
 .btn.play.on { background: linear-gradient(180deg, #ffe0a2, #d9a44d); }
+/* 미래까지 — 같은 재생 버튼이되 보조 톤(금색 테두리)으로 구분 */
+.btn.play.future {
+  background: linear-gradient(180deg, rgba(240, 205, 136, .16), rgba(200, 148, 65, .08));
+  color: #f3d79f; border-color: rgba(237, 194, 115, .5); box-shadow: none;
+}
+.btn.play.future:hover { background: linear-gradient(180deg, rgba(255, 224, 162, .28), rgba(217, 164, 77, .18)); }
+.btn.play.future.on { background: linear-gradient(180deg, rgba(255, 224, 162, .34), rgba(217, 164, 77, .22)); }
 .tm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .tm-head h2 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #f3e7cf; }
 .tm-year { font-size: 11.5px; color: var(--gold); letter-spacing: .1em; margin-left: 6px; }
@@ -509,6 +517,9 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .vs { flex-direction: row; justify-content: center; gap: 10px; padding: 2px 0 6px; }
   .vs > span { width: 34px; height: 34px; font-size: 11px; }
   .tabs button, .ccy button, .tm-mode button { padding: 7px 10px; font-size: 11.5px; }
+  .tm-tools { gap: 6px; }
+  .tm-tools .btn.play { padding: 8px 11px; font-size: 12px; }
+  .tm-plays { gap: 6px; }
   .tm-out { grid-template-columns: 1fr; }
   .amount { font-size: 34px; }
   .cap-name b { font-size: 14.5px; }
@@ -526,6 +537,11 @@ dialog::backdrop { background: rgba(3, 7, 13, .72); backdrop-filter: blur(6px); 
   .field-row { grid-template-columns: 1fr; }
   .cmp-head { justify-content: center; }
   .tabs button, .ccy button { padding: 7px 9px; font-size: 11px; }
+  .tm-mode button { padding: 7px 8px; font-size: 11px; }
+  /* 재생 버튼 두 개가 한 줄에 나란히 — 모드 그룹은 원래 폭 그대로 그 위 줄에 */
+  .tm-tools { flex: 1 1 100%; }
+  .tm-plays { flex: 1 1 100%; gap: 6px; }
+  .tm-plays .btn.play { flex: 1 1 0; min-width: 0; padding: 8px 8px; font-size: 11.5px; }
   .amount { font-size: 31px; }
   .rec-row { grid-template-columns: 1fr 1fr; }
   .rec-row .btn { grid-column: 1 / -1; }
