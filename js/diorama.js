@@ -10,6 +10,7 @@
            p < 0.33        → stage-XX-1.webp  (초기 착공)
            0.33 ≤ p < 0.66 → stage-XX-2.webp  (중간 증축)
            p ≥ 0.66        → stage-XX.webp    (완공, 예전의 -3)
+           6단계는 단계별 장수(STEPS)만큼 p를 등분해 -1, -2, -3 … 완공 순으로 보여 준다.
            반투명 안개·비계 격자·수직 클리핑 덮개는 쓰지 않는다(2026-11-28 제거).
 
    · 모션은 오직 그림 안에서, 그림의 좌표에 붙여서만 움직인다.
@@ -25,7 +26,7 @@
   const CIV = (window.CIV = window.CIV || {});
 
   const DIR = "assets/stages/";
-  const ART = "assetciv-1795991794";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const ART = "assetciv-1796028137";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
   const VID_DIR = "assets/videos/";     // 같은 단계를 실제 영상(MP4)으로 재생 (2026-11-28 추가)
 
   /* =======================================================================
@@ -37,20 +38,28 @@
   const VIDS = {
     1: { 1: "stage-01-1.mp4", 2: "stage-01-2.mp4", 3: "stage-01.mp4" },
     2: { 1: "stage-02-1.mp4", 2: "stage-02-2.mp4", 3: "stage-02.mp4" },
+    6: { 1: "stage-06-1.mp4", 2: "stage-06-2.mp4", 3: "stage-06-3.mp4", 4: "stage-06-4.mp4", 5: "stage-06.mp4" },
     9: { 1: "stage-09-1.mp4", 2: "stage-09-2.mp4", 3: "stage-09.mp4" },
     10: { 3: "stage-10.mp4" }
   };
+  /* 단계별 그림 장수 — 기본 3장(-1 착공 · -2 증축 · 완공).
+     6단계는 지금 -1~-4 + 완공 5장이고, -5~-9 정지 그림과 영상을 차례로 넣을 때마다
+     이 숫자를 6 … 10으로 올리면 진행률 p가 그만큼 잘게 나뉘어 재생된다. */
+  const STEPS = { 6: 5 };
   const VIDEO_EL = {};
+
+  function stepsOf(n) { return STEPS[n] || VARS; }
+  function lastV(n) { return stepsOf(n); }   // 마지막 변형 = 완공(접미사 없음)
 
   function hasVideo(n, v) {
     const set = VIDS[n];
-    return !!(set && set[v || 3]);
+    return !!(set && set[v || lastV(n)]);
   }
 
   /* <video muted loop playsinline poster> 를 만들어 화면 밖에 두고,
      캔버스에 drawImage로 그린다 — 그림과 완전히 같은 구도·좌표를 유지한다. */
   function stageVideo(n, v) {
-    v = v || 3;
+    v = v || lastV(n);
     const set = VIDS[n];
     const file = set && set[v];
     if (!file) return null;
@@ -136,16 +145,23 @@
 
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function url(n, v) {
-    v = v || 3;
-    return DIR + "stage-" + pad(n) + (v >= 3 ? "" : "-" + v) + ".webp?v=" + ART;
+    v = v || lastV(n);
+    return DIR + "stage-" + pad(n) + (v >= lastV(n) ? "" : "-" + v) + ".webp?v=" + ART;
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  /* 진행률(0~1) → 건물 그림 변형(1 착공 · 2 증축 · 3 완공) */
-  function variantOf(p) { return p >= V2 ? 3 : p >= V1 ? 2 : 1; }
+  /* 진행률(0~1) → 건물 그림 변형 (1 착공 … 마지막 = 완공)
+     · 장수 3장 단계: p 0.33 / 0.66 경계로 기존과 동일
+     · 6단계처럼 10장 단계: p를 10등분해 -1 … -9, p=1에서 완공 */
+  function variantOf(p, n) {
+    const k = stepsOf(n || 0);
+    if (k <= 3) return p >= V2 ? 3 : p >= V1 ? 2 : 1;
+    const idx = Math.floor(clamp(Number(p), 0, 1) * k);
+    return Math.max(1, Math.min(k, idx + 1));
+  }
 
   function stageImg(n, v) {
-    v = v || 3;
+    v = v || lastV(n);
     const k = n * 10 + v;
     if (!IMGS[k]) {
       const im = new Image();
@@ -158,7 +174,7 @@
 
   /* 단계의 세 변형을 모두 미리 받아 둔다 — -1 ↔ -2 ↔ -3 전환에서 깜빡임 없이 */
   function loadVariants(n) {
-    for (let v = 1; v <= VARS; v++) stageImg(n, v);
+    for (let v = 1; v <= stepsOf(n); v++) stageImg(n, v);
   }
 
   function mulberry(seed) {
@@ -576,7 +592,7 @@
 
   function createScene(canvas, stage) {
     const scene = { canvas: canvas, stage: clampStage(stage), t0: performance.now(), prevFrame: null, tSwitch: 0, rect: null,
-      progTarget: 1, progCur: undefined, imgV: 3, vid: null };
+      progTarget: 1, progCur: undefined, imgV: lastV(clampStage(stage)), vid: null };
     scene.S = buildParts(scene.stage);
     scene.img = stageImg(scene.stage, scene.imgV);
     scene.vid = videoOf(scene.stage, scene.imgV);
@@ -603,14 +619,14 @@
     const v = clamp(Number(p), 0, 1);
     scene.progTarget = isFinite(v) ? v : 1;
     // 진행률이 0.33 / 0.66을 넘는 순간 그림 변형도 같이 바꿔 둔다
-    setVariant(scene, variantOf(scene.progTarget));
+    setVariant(scene, variantOf(scene.progTarget, scene.stage));
   }
 
   function setStage(scene, stage) {
     const next = clampStage(stage);
     if (next === scene.stage) return;
     // 지금 진행률에 맞는 변형으로 곧바로 갈아 끼운다(단계가 바뀌면 그림도 바뀐다)
-    const v = variantOf(scene.progTarget);
+    const v = variantOf(scene.progTarget, next);
     scene.prevFrame = captureFrame(scene);
     scene.tSwitch = scene.prevFrame ? performance.now() : 0;
     scene.stage = next;
@@ -1481,7 +1497,7 @@
     scene.lastT = now;
 
     // 다음 변형이 지금과 다르면 — 화면을 지우기 전에 지금 프레임을 먼저 찍어 둔다
-    const nextV = variantOf(scene.progTarget);
+    const nextV = variantOf(scene.progTarget, scene.stage);
     if (nextV !== scene.imgV) {
       scene.prevFrame = captureFrame(scene);
       scene.tSwitch = scene.prevFrame ? now : 0;
@@ -1572,11 +1588,11 @@
 
   CIV.diorama = {
     createScene, setStage, render, preloadAll, preloadAround, setProgress,
-    stageImg, eraOf, TOTAL, VARIANTS: VARS, variantOf,
+    stageImg, eraOf, TOTAL, VARIANTS: VARS, STEPS, stepsOf, variantOf,
     src: function (n, v) { return url(n, v); },
     videoSrc: function (n, v) {
       const set = VIDS[n];
-      const f = set && set[v || 3];
+      const f = set && set[v || lastV(n)];
       return f ? VID_DIR + f + "?v=" + ART : null;
     },
     hasVideo,

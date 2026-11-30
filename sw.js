@@ -1,7 +1,7 @@
 /* 자산 문명 — 서비스 워커 (오프라인 실행 + PWA 설치 지원) */
-const VERSION = "assetciv-1795991794";
+const VERSION = "assetciv-1796028137";
 // 단계 영상 — 현재 열려 있는 단계의 MP4 (배포 때 ART 토큰이 갱신된다)
-const ART = "assetciv-1795991794";
+const ART = "assetciv-1796028137";
 const VIDEOS = [
   "./assets/videos/stage-01-1.mp4?v=" + ART,
   "./assets/videos/stage-01-2.mp4?v=" + ART,
@@ -9,18 +9,27 @@ const VIDEOS = [
   "./assets/videos/stage-02-1.mp4?v=" + ART,
   "./assets/videos/stage-02-2.mp4?v=" + ART,
   "./assets/videos/stage-02.mp4?v=" + ART,
+  "./assets/videos/stage-06-1.mp4?v=" + ART,
+  "./assets/videos/stage-06-2.mp4?v=" + ART,
+  "./assets/videos/stage-06-3.mp4?v=" + ART,
+  "./assets/videos/stage-06-4.mp4?v=" + ART,
+  "./assets/videos/stage-06.mp4?v=" + ART,
   "./assets/videos/stage-09.mp4?v=" + ART,
   "./assets/videos/stage-09-2.mp4?v=" + ART,
   "./assets/videos/stage-09-1.mp4?v=" + ART,
   "./assets/videos/stage-10.mp4?v=" + ART
 ];
-// 단계별 건물 그림 3변형 — -1 착공 · -2 증축 · (접미사 없음) 완공. 18단계 × 3 = 54장
+// 단계별 건물 그림 — 기본 3장(-1 착공 · -2 증축 · 완공), 6단계는 -1~-9 + 완공 10장
 const STAGES = Array.from({ length: 18 }, (_, i) => String(i + 1).padStart(2, "0"))
   .reduce((acc, n) => acc.concat([
     "./assets/stages/stage-" + n + "-1.webp",
     "./assets/stages/stage-" + n + "-2.webp",
     "./assets/stages/stage-" + n + ".webp"
-  ]), []);
+  ]), [])
+  .concat([
+    "./assets/stages/stage-06-3.webp",
+    "./assets/stages/stage-06-4.webp"
+  ]);
 const SHELL = [
   "./",
   "./index.html",
