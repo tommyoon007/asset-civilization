@@ -6,16 +6,16 @@
 <title>자산 문명 — 18단계 문명으로 보는 내 자산</title>
 <meta name="description" content="내 자산이 문명이라면 지금 몇 단계일까? 다우·S&amp;P500·나스닥100과 헥사곤 디오라마로 비교하는 자산 문명 게임." />
 <meta name="theme-color" content="#0b1524" />
-<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1796078016" />
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1796078016" />
-<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1796078016" />
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1796078016" />
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-castle-512.png?v=assetciv-1796114305" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-castle-192.png?v=assetciv-1796114305" />
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-castle-favicon-32.png?v=assetciv-1796114305" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-castle-apple-touch-180.png?v=assetciv-1796114305" />
 <link rel="manifest" href="./manifest-v2.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="자산문명" />
-<link rel="stylesheet" href="styles.css?v=assetciv-1796078016" />
+<link rel="stylesheet" href="styles.css?v=assetciv-1796114305" />
 </head>
 <body>
 
@@ -201,6 +201,11 @@
       <input id="inValue" type="text" inputmode="numeric" />
     </div>
 
+    <div class="field">
+      <label>환율 평단 (원) <span class="hint">비워 두면 입출금 날짜 환율로 자동 계산</span></label>
+      <input id="inFxAvg" type="text" inputmode="numeric" placeholder="예: 1,188" />
+    </div>
+
     <div class="rec">
       <label>날짜별 평가액 기록 <span class="hint">이 브라우저에만 저장 · 그래프에 점으로 남습니다</span></label>
       <div class="rec-row">
@@ -276,8 +281,8 @@
   </div>
 </dialog>
 
-<script src="js/diorama.js?v=assetciv-1796078016"></script>
-<script src="js/app.js?v=assetciv-1796078016"></script>
+<script src="js/diorama.js?v=assetciv-1796114305"></script>
+<script src="js/app.js?v=assetciv-1796114305"></script>
 <script>
   // PWA: 서비스 워커 등록 (오프라인 실행 · 홈 화면 설치)
   if ("serviceWorker" in navigator) {

@@ -188,6 +188,13 @@
   }
 
   applySeedFromHash();
+  // 이미 열린 탭의 주소창에 #seed= 를 붙여넣은 경우 — 새로고침 없이 hashchange만 와도 바로 적용한다
+  window.addEventListener("hashchange", () => {
+    if (/^#seed=/.test(location.hash || "")) {
+      applySeedFromHash();
+      location.reload();
+    }
+  });
 
   let state = loadState();
   let DATA = null;
@@ -1902,6 +1909,7 @@
     draft = JSON.parse(JSON.stringify(state));
     draftIsReset = false;
     $("inValue").value = nf(draft.currentValue);
+    if ($("inFxAvg")) $("inFxAvg").value = Number(draft.fxAvg) > 0 ? nf(Number(draft.fxAvg)) : "";
     $("inRate").value = (draft.targetRate * 100).toFixed(1);
     $("inGoalMode").value = draft.goalMode;
     $("inGoalAmount").value = nf(draft.goalAmount);
@@ -1931,6 +1939,9 @@
     state.goalMode = $("inGoalMode").value;
     state.goalAmount = parseNum($("inGoalAmount").value) || DEFAULTS.goalAmount;
     state.goalMult = Number($("inGoalMult").value) || DEFAULTS.goalMult;
+    // 환율 평단 — 비우거나 0이면 자동 계산값을 쓰도록 되돌린다
+    const fxIn = parseNum($("inFxAvg") ? $("inFxAvg").value : "");
+    state.fxAvg = fxIn > 0 ? fxIn : null;
     if (draftIsReset) {
       // 「기본값 복원」은 예시 데이터로 되돌리는 것이므로 저장된 실제 값도 함께 지운다
       state.appReturn = DEFAULTS.appReturn;
@@ -2051,6 +2062,10 @@
       const v = $("inRecValue").value.replace(/[^0-9]/g, "");
       $("inRecValue").value = v ? nf(Number(v)) : "";
     });
+    if ($("inFxAvg")) $("inFxAvg").addEventListener("input", () => {
+      const v = $("inFxAvg").value.replace(/[^0-9]/g, "");
+      $("inFxAvg").value = v ? nf(Number(v)) : "";
+    });
     $("btnAddDeposit").addEventListener("click", () => {
       const lastD = draft.deposits[draft.deposits.length - 1];
       draft.deposits.push({ date: lastD ? lastD.date : "2021-01-01", amount: 0 });
@@ -2080,6 +2095,7 @@
       draftIsReset = true;
       draft = JSON.parse(JSON.stringify(DEFAULTS));
       $("inValue").value = nf(draft.currentValue);
+      if ($("inFxAvg")) $("inFxAvg").value = "";
       $("inRate").value = (draft.targetRate * 100).toFixed(1);
       $("inGoalMode").value = draft.goalMode;
       $("inGoalAmount").value = nf(draft.goalAmount);
