@@ -13,9 +13,9 @@
   "theme_color": "#0b1524",
   "categories": ["finance", "utilities", "lifestyle"],
   "icons": [
-    { "src": "./icon-castle-192.png?v=assetciv-1796337202", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icon-castle-512.png?v=assetciv-1796337202", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./icon-castle-maskable-512.png?v=assetciv-1796337202", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./icon-castle-192.png?v=assetciv-1796337235", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-castle-512.png?v=assetciv-1796337235", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-castle-maskable-512.png?v=assetciv-1796337235", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     {
@@ -23,7 +23,7 @@
       "short_name": "도감",
       "description": "1~18단계 문명 미리보기",
       "url": "/asset-civilization/?codex=1",
-      "icons": [{ "src": "./icon-castle-192.png?v=assetciv-1796337202", "sizes": "192x192" }]
+      "icons": [{ "src": "./icon-castle-192.png?v=assetciv-1796337235", "sizes": "192x192" }]
     }
   ]
 }
