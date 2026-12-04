@@ -1,7 +1,7 @@
 /* 자산 문명 — 서비스 워커 (오프라인 실행 + PWA 설치 지원) */
-const VERSION = "assetciv-1796402842";
+const VERSION = "assetciv-1796403861";
 // 단계 영상 — 현재 열려 있는 단계의 MP4 (배포 때 ART 토큰이 갱신된다)
-const ART = "assetciv-1796402842";
+const ART = "assetciv-1796403861";
 const VIDEOS = [
   "./assets/videos/stage-01-1.mp4?v=" + ART,
   "./assets/videos/stage-01-2.mp4?v=" + ART,
