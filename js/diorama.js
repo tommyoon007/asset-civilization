@@ -26,7 +26,7 @@
   const CIV = (window.CIV = window.CIV || {});
 
   const DIR = "assets/stages/";
-  const ART = "assetciv-1797189557";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const ART = "assetciv-1797275912";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
   const VID_DIR = "assets/videos/";     // 같은 단계를 실제 영상(MP4)으로 재생 (2026-11-28 추가)
 
   /* =======================================================================
@@ -40,7 +40,7 @@
     1: { 1: "stage-01-1.mp4", 2: "stage-01-2.mp4", 3: "stage-01-3.mp4", 4: "stage-01-4.mp4", 5: "stage-01-5.mp4", 6: "stage-01-6.mp4", 7: "stage-01-7.mp4", 8: "stage-01-8.mp4", 9: "stage-01-9.mp4", 10: "stage-01.mp4" },
     2: { 1: "stage-02-1.mp4", 2: "stage-02-2.mp4", 3: "stage-02-3.mp4", 4: "stage-02-4.mp4", 5: "stage-02-5.mp4", 6: "stage-02-6.mp4", 7: "stage-02-7.mp4", 8: "stage-02-8.mp4", 9: "stage-02-9.mp4", 10: "stage-02.mp4" },
     3: { 1: "stage-03-1.mp4", 2: "stage-03-2.mp4", 3: "stage-03-3.mp4", 4: "stage-03-4.mp4", 5: "stage-03-5.mp4", 6: "stage-03-6.mp4", 7: "stage-03-7.mp4", 8: "stage-03-8.mp4", 9: "stage-03-9.mp4", 10: "stage-03.mp4" },
-    4: { 1: "stage-04-1.mp4", 2: "stage-04-2.mp4", 3: "stage-04.mp4" },
+    4: { 1: "stage-04-1.mp4", 2: "stage-04-2.mp4", 3: "stage-04-3.mp4", 4: "stage-04-4.mp4", 5: "stage-04-5.mp4", 6: "stage-04-6.mp4", 7: "stage-04-7.mp4", 8: "stage-04-8.mp4", 9: "stage-04-9.mp4", 10: "stage-04.mp4" },
     6: { 1: "stage-06-1.mp4", 2: "stage-06-2.mp4", 3: "stage-06-3.mp4", 4: "stage-06-4.mp4", 5: "stage-06-5.mp4", 6: "stage-06-6.mp4", 7: "stage-06-7.mp4", 8: "stage-06-8.mp4", 9: "stage-06-9.mp4", 10: "stage-06.mp4" },
     9: { 1: "stage-09-1.mp4", 2: "stage-09-2.mp4", 3: "stage-09.mp4" },
     10: { 3: "stage-10.mp4" }
@@ -50,8 +50,9 @@
      1단계도 -1~-9 + 완공 10장이 갖춰져 10등분 재생으로 켰다(2026-12-04).
      2단계도 -1~-9 + 완공 10장이 갖춰져 10등분 재생으로 켰다(2026-12-05).
      3단계도 -1~-9 + 완공 10장·영상 10편이 갖춰져 10등분 재생으로 켰다(2026-12-13).
-     4단계는 영상이 기본 3장(-1·-2·완공)만 있어 3장 재생 그대로 둔다(VIDS[4] 1~3). */
-  const STEPS = { 1: 10, 2: 10, 3: 10, 6: 10 };
+     4단계도 -1~-9 + 완공 10장·영상 10편이 갖춰져 10등분 재생으로 켰다(2026-12-15).
+     5단계는 영상이 -3~-5만 더해져 아직 10편 미만이라 3장 재생 그대로 둔다. */
+  const STEPS = { 1: 10, 2: 10, 3: 10, 4: 10, 6: 10 };
   const VIDEO_EL = {};
 
   function stepsOf(n) { return STEPS[n] || VARS; }
