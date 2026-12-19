@@ -1049,13 +1049,15 @@
       sub = ymLabel(shownDate) + " · 실제 기록";
     } else {
       const yrs = Math.max(0, pos - nowPos);
-      myValue = state.currentValue * Math.pow(1 + myRate, yrs);
+      // 슬라이더 0.1년 눈금이 실제 위치(nowPos)와 0.05년 안에서 어긋난 '지금' 구간에는 미래 복리를 얹지 않는다
+      const isNow = yrs < 0.05;
+      myValue = isNow ? state.currentValue : state.currentValue * Math.pow(1 + myRate, yrs);
       bRate = state.benchmark === "TGT" ? state.targetRate
         : (usdView && isFinite(d.bench[state.benchmark].xirrUsd) ? d.bench[state.benchmark].xirrUsd
           : (isFinite(d.bench[state.benchmark].xirr) ? d.bench[state.benchmark].xirr : 0));
-      bValue = d.bench[state.benchmark].krw * Math.pow(1 + bRate, yrs);
+      bValue = isNow ? d.bench[state.benchmark].krw : d.bench[state.benchmark].krw * Math.pow(1 + bRate, yrs);
       const futureYear = TM_START_YEAR + Math.round(pos);
-      sub = yrs < 0.05 ? "지금 · " + d.today.slice(0, 4) + "년"
+      sub = isNow ? "지금 · " + d.today.slice(0, 4) + "년"
         : "+" + (Math.round(yrs * 10) / 10) + "년 뒤 · " + futureYear + "년";
     }
 
