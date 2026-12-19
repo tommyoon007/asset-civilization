@@ -26,7 +26,7 @@
   const CIV = (window.CIV = window.CIV || {});
 
   const DIR = "assets/stages/";
-  const ART = "assetciv-1797697233";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
+  const ART = "assetciv-1797697362";        // 그림·스크립트 캐시 무효화 토큰 (배포 때 갱신)
   const VID_DIR = "assets/videos/";     // 같은 단계를 실제 영상(MP4)으로 재생 (2026-11-28 추가)
 
   /* =======================================================================
@@ -44,7 +44,8 @@
     6: { 1: "stage-06-1.mp4", 2: "stage-06-2.mp4", 3: "stage-06-3.mp4", 4: "stage-06-4.mp4", 5: "stage-06-5.mp4", 6: "stage-06-6.mp4", 7: "stage-06-7.mp4", 8: "stage-06-8.mp4", 9: "stage-06-9.mp4", 10: "stage-06.mp4" },
     9: { 1: "stage-09-1.mp4", 2: "stage-09-2.mp4", 3: "stage-09.mp4" },
     10: { 3: "stage-10.mp4" },
-    5: { 1: "stage-05-1.mp4", 2: "stage-05-2.mp4", 3: "stage-05-3.mp4", 4: "stage-05-4.mp4", 5: "stage-05-5.mp4", 6: "stage-05-6.mp4", 7: "stage-05-7.mp4", 8: "stage-05-8.mp4", 9: "stage-05-9.mp4", 10: "stage-05.mp4" }
+    5: { 1: "stage-05-1.mp4", 2: "stage-05-2.mp4", 3: "stage-05-3.mp4", 4: "stage-05-4.mp4", 5: "stage-05-5.mp4", 6: "stage-05-6.mp4", 7: "stage-05-7.mp4", 8: "stage-05-8.mp4", 9: "stage-05-9.mp4", 10: "stage-05.mp4" },
+    7: { 3: "stage-07-3.mp4", 4: "stage-07-4.mp4", 5: "stage-07-5.mp4" }
   };
   /* 단계별 그림 장수 — 기본 3장(-1 착공 · -2 증축 · 완공).
      6단계는 -1~-9 + 완공 10장으로 완성됐다(2026-12-01).
