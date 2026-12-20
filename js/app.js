@@ -1031,7 +1031,8 @@
     const b = BENCH[state.benchmark];
     const nowPos = d.nowPos;
     const pos = Math.max(0, Math.min(TM_YEARS, Number(state.tmPos == null ? nowPos : state.tmPos)));
-    const isPast = pos < nowPos - 0.049;          // 슬라이더 0.1년(약 5주) 단위
+    // 슬라이더 0.1년(약 5주) 눈금 — 지금 위치(nowPos)에서 0.05년 안의 눈금은 '지금'으로 본다
+    const isPast = pos < nowPos - 0.05;
     // 실현 수익률 모드 — 고른 통화로 매긴 연이율을 쓴다(달러 보기면 달러 XIRR)
     const usdView = state.ccy === "USD";
     const myReal = usdView && isFinite(d.myXirrUsd) ? d.myXirrUsd : d.myXirr;
@@ -1050,7 +1051,7 @@
     } else {
       const yrs = Math.max(0, pos - nowPos);
       // 슬라이더 0.1년 눈금이 실제 위치(nowPos)와 0.05년 안에서 어긋난 '지금' 구간에는 미래 복리를 얹지 않는다
-      const isNow = yrs < 0.05;
+      const isNow = yrs < 0.050001;
       myValue = isNow ? state.currentValue : state.currentValue * Math.pow(1 + myRate, yrs);
       bRate = state.benchmark === "TGT" ? state.targetRate
         : (usdView && isFinite(d.bench[state.benchmark].xirrUsd) ? d.bench[state.benchmark].xirrUsd
@@ -1541,7 +1542,7 @@
     const d = derived;
     const nowPos = Number(d.nowPos) || 0;
     const pos = Math.max(0, Math.min(TM_YEARS, Number(state.tmPos == null ? nowPos : state.tmPos)));
-    const isPast = pos < nowPos - 0.049;
+    const isPast = pos < nowPos - 0.05;
     const date = isPast ? histDate(dateAtPos(pos)) : (HIST && HIST.end ? HIST.end : d.today);
     return { pos: pos, nowPos: nowPos, isPast: isPast, date: date };
   }
