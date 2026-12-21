@@ -1,7 +1,7 @@
 /* 자산 문명 — 서비스 워커 (오프라인 실행 + PWA 설치 지원) */
-const VERSION = "assetciv-1797764947";
+const VERSION = "assetciv-1797889068";
 // 단계 영상 — 현재 열려 있는 단계의 MP4 (배포 때 ART 토큰이 갱신된다)
-const ART = "assetciv-1797764947";
+const ART = "assetciv-1797889068";
 const VIDEOS = [
   "./assets/videos/stage-01-1.mp4?v=" + ART,
   "./assets/videos/stage-01-2.mp4?v=" + ART,
@@ -63,9 +63,14 @@ const VIDEOS = [
   "./assets/videos/stage-06-8.mp4?v=" + ART,
   "./assets/videos/stage-06-9.mp4?v=" + ART,
   "./assets/videos/stage-06.mp4?v=" + ART,
+  "./assets/videos/stage-07-1.mp4?v=" + ART,
+  "./assets/videos/stage-07-2.mp4?v=" + ART,
   "./assets/videos/stage-07-3.mp4?v=" + ART,
   "./assets/videos/stage-07-4.mp4?v=" + ART,
   "./assets/videos/stage-07-5.mp4?v=" + ART,
+  "./assets/videos/stage-07-6.mp4?v=" + ART,
+  "./assets/videos/stage-07-7.mp4?v=" + ART,
+  "./assets/videos/stage-07.mp4?v=" + ART,
   "./assets/videos/stage-09.mp4?v=" + ART,
   "./assets/videos/stage-09-2.mp4?v=" + ART,
   "./assets/videos/stage-09-1.mp4?v=" + ART,
