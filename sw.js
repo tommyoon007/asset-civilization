@@ -1,7 +1,7 @@
 /* 자산 문명 — 서비스 워커 (오프라인 실행 + PWA 설치 지원) */
-const VERSION = "assetciv-1798139268";
+const VERSION = "assetciv-1798139756";
 // 단계 영상 — 현재 열려 있는 단계의 MP4 (배포 때 ART 토큰이 갱신된다)
-const ART = "assetciv-1798139268";
+const ART = "assetciv-1798139756";
 const VIDEOS = [
   "./assets/videos/stage-01-1.mp4?v=" + ART,
   "./assets/videos/stage-01-2.mp4?v=" + ART,
@@ -86,7 +86,7 @@ const VIDEOS = [
   "./assets/videos/stage-09-1.mp4?v=" + ART,
   "./assets/videos/stage-10.mp4?v=" + ART
 ];
-// 단계별 건물 그림 — 기본 3장(-1 착공 · -2 증축 · 완공), 1~14단계 -1~-9 + 완공 10장(7~12단계는 2026-12-20, 13~14단계는 2026-12-25 추가)
+// 단계별 건물 그림 — 기본 3장(-1 착공 · -2 증축 · 완공), 1~18단계 -1~-9 + 완공 10장(7~12단계는 2026-12-20, 13~14단계는 2026-12-25, 15~18단계는 2026-12-25 추가)
 const STAGES = Array.from({ length: 18 }, (_, i) => String(i + 1).padStart(2, "0"))
   .reduce((acc, n) => acc.concat([
     "./assets/stages/stage-" + n + "-1.webp",
@@ -191,7 +191,35 @@ const STAGES = Array.from({ length: 18 }, (_, i) => String(i + 1).padStart(2, "0
     "./assets/stages/stage-14-6.webp",
     "./assets/stages/stage-14-7.webp",
     "./assets/stages/stage-14-8.webp",
-    "./assets/stages/stage-14-9.webp"
+    "./assets/stages/stage-14-9.webp",
+    "./assets/stages/stage-15-3.webp",
+    "./assets/stages/stage-15-4.webp",
+    "./assets/stages/stage-15-5.webp",
+    "./assets/stages/stage-15-6.webp",
+    "./assets/stages/stage-15-7.webp",
+    "./assets/stages/stage-15-8.webp",
+    "./assets/stages/stage-15-9.webp",
+    "./assets/stages/stage-16-3.webp",
+    "./assets/stages/stage-16-4.webp",
+    "./assets/stages/stage-16-5.webp",
+    "./assets/stages/stage-16-6.webp",
+    "./assets/stages/stage-16-7.webp",
+    "./assets/stages/stage-16-8.webp",
+    "./assets/stages/stage-16-9.webp",
+    "./assets/stages/stage-17-3.webp",
+    "./assets/stages/stage-17-4.webp",
+    "./assets/stages/stage-17-5.webp",
+    "./assets/stages/stage-17-6.webp",
+    "./assets/stages/stage-17-7.webp",
+    "./assets/stages/stage-17-8.webp",
+    "./assets/stages/stage-17-9.webp",
+    "./assets/stages/stage-18-3.webp",
+    "./assets/stages/stage-18-4.webp",
+    "./assets/stages/stage-18-5.webp",
+    "./assets/stages/stage-18-6.webp",
+    "./assets/stages/stage-18-7.webp",
+    "./assets/stages/stage-18-8.webp",
+    "./assets/stages/stage-18-9.webp"
   ]);
 const SHELL = [
   "./",
