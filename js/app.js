@@ -1716,10 +1716,10 @@
   /* =======================================================================
      시뮬레이션 — 2021년 투자 시작에서 지금까지 문명과 그래프를 함께 재생
      ======================================================================= */
-  // 재생 시간 — 2021년 → 지금까지 약 60초, 2021년 → 2051년 목표까지 약 90초
-  // (단계와 곡선이 천천히 차오르게)
-  const SIM_DUR_MS = 60000;
-  const SIM_FUTURE_DUR_MS = 90000;
+  // 재생 시간 — 2021년 → 지금까지 약 120초(2분), 2021년 → 2051년 목표까지 약 180초(3분)
+  // (단계와 곡선이 천천히 차오르게 — 감상하기 좋게 2배 느리게)
+  const SIM_DUR_MS = 120000;
+  const SIM_FUTURE_DUR_MS = 180000;
   const SIM_BTN = {
     now: { el: "tmPlay", idle: "▶ 시뮬레이션", aria: "2021년 투자 시작부터 지금까지 문명과 그래프를 재생" },
     future: { el: "tmPlayFuture", idle: "▶ 미래까지", aria: "2021년 투자 시작부터 2051년 목표까지 문명과 그래프를 재생" },
@@ -2150,9 +2150,7 @@
     // 캔버스 장면 (일러스트 디오라마)
     sceneMine = SE.createScene($("cvMine"), stageName(derived.myStage).n);
     sceneRival = SE.createScene($("cvRival"), 9);
-    // 남은 단계 일러스트는 놀 때 미리 받아 둔다(타임머신 전환을 즉시)
-    const idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1400); };
-    idle(function () { if (SE.preloadAll) SE.preloadAll(); });
+    // 단계 일러스트는 시작할 때 180장을 한꺼번에 받지 않고, 그 단계가 화면에 나올 때 그때그때 받는다
     bindUI();
     syncCcy();
     Array.prototype.forEach.call($("benchTabs").children, (b) => {
