@@ -1716,10 +1716,10 @@
   /* =======================================================================
      시뮬레이션 — 2021년 투자 시작에서 지금까지 문명과 그래프를 함께 재생
      ======================================================================= */
-  // 재생 시간 — 2021년 → 지금까지 약 120초(2분), 2021년 → 2051년 목표까지 약 180초(3분)
-  // (단계와 곡선이 천천히 차오르게 — 감상하기 좋게 2배 느리게)
-  const SIM_DUR_MS = 120000;
-  const SIM_FUTURE_DUR_MS = 180000;
+  // 재생 시간 — 2021년 → 지금까지 약 90초(1분 30초), 2021년 → 2051년 목표까지 약 135초(2분 15초)
+  // (단계와 곡선이 천천히 차오르게 — 감상하기 좋게, 원래 60초/90초와 120초/180초의 중간 속도)
+  const SIM_DUR_MS = 90000;
+  const SIM_FUTURE_DUR_MS = 135000;
   const SIM_BTN = {
     now: { el: "tmPlay", idle: "▶ 시뮬레이션", aria: "2021년 투자 시작부터 지금까지 문명과 그래프를 재생" },
     future: { el: "tmPlayFuture", idle: "▶ 미래까지", aria: "2021년 투자 시작부터 2051년 목표까지 문명과 그래프를 재생" },
@@ -1776,7 +1776,7 @@
   }
   function simTick(now) {
     if (!sim.on) return;
-    if (now - sim.last < 28) { sim.raf = requestAnimationFrame(simTick); return; }
+    if (now - sim.last < 50) { sim.raf = requestAnimationFrame(simTick); return; }
     sim.last = now;
     const t = Math.min(1, (now - sim.t0) / sim.dur);
     const pos = sim.from + (sim.to - sim.from) * t;

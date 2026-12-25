@@ -1,5 +1,5 @@
 /* 자산 문명 — 서비스 워커 (오프라인 실행 + PWA 설치 지원) */
-const VERSION = "assetciv-1798221964";
+const VERSION = "assetciv-1798224833";
 // 단계 그림(assets/stages/*.webp)과 영상(assets/videos/*.mp4)은 용량이 커서 여기서 미리 받지 않는다.
 // 화면에 필요할 때 그 한 장·그 한 편만 받아 캐시하고, 한 번 받은 것은 다시 네트워크로 요청하지 않는다.
 const SHELL = [

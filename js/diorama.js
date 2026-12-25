@@ -64,7 +64,19 @@
     13·14단계도 정지 그림 -1~-9 + 완공 10장이 갖춰져 10등분으로 켰다(2026-12-25, 영상은 아직 없음).
     15~18단계도 정지 그림 -1~-9 + 완공 10장이 갖춰져 10등분으로 켰다(2026-12-25, 영상은 아직 없음 — 정지 일러스트 180/180 완판). */
   const STEPS = { 1: 10, 2: 10, 3: 10, 4: 10, 5: 10, 6: 10, 7: 10, 8: 10, 9: 10, 10: 10, 11: 10, 12: 10, 13: 10, 14: 10, 15: 10, 16: 10, 17: 10, 18: 10 };
-  const VIDEO_EL = {};
+  const VIDEO_EL = {};          // k → <video> (지금 살아 있는 요소만)
+  /* 영상 디코더 상한 — 2026-12-26 누적 버그 수정.
+     예전에는 단계·변형이 바뀔 때마다 <video> 를 새로 만들어 body 에 붙이고
+     일시정지·제거를 하지 않았다. 시뮬레이션을 돌리면 10~27개가 넘는 H.264
+     디코더가 동시에 살아남아 안드로이드 GPU/CPU 가 버벅였다.
+     이제 화면에 그려 쓰는 최근 몇 개만 재생하고, 나머지는 곧바로 일시정지,
+     한참 안 쓴 요소는 src 를 비우고 DOM 에서 들어낸다. */
+  const VID_MAX_PLAY = 3;       // 동시에 재생 상태로 둘 최대 개수 (화면 2개 + 여유 1)
+  const VID_IDLE_MS = 300;      // 마지막으로 그려 쓴 뒤 이 시간이 지나면 일시정지
+  const VID_CACHE_MAX = 4;      // 살려 둘 <video> 요소 상한
+  const VID_EVICT_MS = 6000;    // 한참 안 쓴 요소는 들어낸다
+  const VIDEO_REC = {};         // k → { el, lastUsed, seq, n, v }
+  let vidSeq = 0;               // 사용 순번 (같은 ms 에 겹쳐도 순서가 분명하게)
 
   function stepsOf(n) { return STEPS[n] || VARS; }
   function lastV(n) { return stepsOf(n); }   // 마지막 변형 = 완공(접미사 없음)
@@ -83,13 +95,19 @@
     if (!file) return null;
     const k = n * 10 + v;
     let el = VIDEO_EL[k];
-    if (el) return el;
+    const rec = VIDEO_REC[k];
+    if (el && rec) {
+      rec.lastUsed = performance.now(); rec.seq = ++vidSeq;
+      // 다시 끌어온 영상이 상한을 넘기게 되면, 밀려난 오래된 영상을 곧바로 멈춘다
+      sweepVideos(performance.now());
+      return el;
+    }
     el = document.createElement("video");
     el.className = "civ-video";
     el.muted = true;
     el.defaultMuted = true;
     el.loop = true;
-    el.autoplay = true;
+    el.autoplay = false;      // 재생은 play() 로만 — 안 쓰는 영상이 제멋대로 살아나지 않게
     el.playsInline = true;
     el.preload = "auto";
     el.setAttribute("muted", "");
@@ -98,17 +116,99 @@
     el.setAttribute("aria-hidden", "true");
     el.setAttribute("tabindex", "-1");
     el.poster = url(n, v);
+    const onReady = function () { if (vidActive(k)) play(el); };
+    el.addEventListener("canplay", onReady);
+    el.addEventListener("loadeddata", onReady);
     el.src = VID_DIR + file + "?v=" + ART;
-    el.addEventListener("canplay", function () { play(el); });
-    el.addEventListener("loadeddata", function () { play(el); });
     document.body.appendChild(el);
-    play(el);
     VIDEO_EL[k] = el;
+    VIDEO_REC[k] = { el: el, lastUsed: performance.now(), seq: ++vidSeq, n: n, v: v };
+    // 새 영상을 재생하기 전에 자리를 먼저 비운다 — 동시 재생은 VID_MAX_PLAY 개까지
+    sweepVideos(performance.now());
+    play(el);
     return el;
+  }
+
+  /* 최근 VID_IDLE_MS 안에 그려 쓴 영상인가 — 이 안에 있는 것만 재생한다 */
+  function vidWanted(k) {
+    const rec = VIDEO_REC[k];
+    return !!rec && performance.now() - rec.lastUsed <= VID_IDLE_MS;
+  }
+
+  /* 최근 사용 순위 — 0 이 가장 최근 */
+  function vidRank(k) {
+    const rec = VIDEO_REC[k];
+    if (!rec) return 999;
+    let rank = 0;
+    for (const kk in VIDEO_REC) {
+      if (kk === k) continue;
+      if (VIDEO_REC[kk].seq > rec.seq) rank++;
+    }
+    return rank;
+  }
+
+  /* 지금 재생해도 되는 영상인가 — 방금 쓰였고 재생 상한(VID_MAX_PLAY) 안에 든 것만 */
+  function vidActive(k) {
+    if (!vidWanted(k)) return false;
+    const rec = VIDEO_REC[k];
+    return !!(rec && !rec.el._civDead && vidRank(k) < VID_MAX_PLAY);
+  }
+
+  function vidPause(el) {
+    if (!el || el.paused) return;
+    try { el.pause(); } catch (e) { /* ignore */ }
+  }
+
+  /* 요소를 완전히 들어낸다 — pause → src 해제 → load() 로 디코더·버퍼까지 반납 */
+  function vidEvict(k) {
+    const rec = VIDEO_REC[k];
+    if (!rec) return;
+    const el = rec.el;
+    delete VIDEO_REC[k];
+    if (VIDEO_EL[k] === el) delete VIDEO_EL[k];
+    el._civDead = true;
+    try {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    } catch (e) { /* ignore */ }
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  /* 안 쓰는 영상 일시정지 + 오래된 요소 정리. render() 와 새 영상 생성 때마다 부른다 */
+  function sweepVideos(now) {
+    const list = Object.keys(VIDEO_REC).map(function (k) { return { k: k, rec: VIDEO_REC[k] }; });
+    list.sort(function (a, b) { return b.rec.seq - a.rec.seq; });
+    for (let i = 0; i < list.length; i++) {
+      const k = list[i].k, rec = list[i].rec;
+      const idle = now - rec.lastUsed;
+      if (i >= VID_MAX_PLAY || idle > VID_IDLE_MS) vidPause(rec.el);
+      if (i >= VID_CACHE_MAX || idle > VID_EVICT_MS) vidEvict(k);
+    }
+  }
+
+  /* 장면이 쓰는 영상을 바꿔 끼운다 — 키도 같이 기억해 둔다 */
+  function attachVideo(scene, n, v) {
+    const el = videoOf(n, v);
+    scene.vid = el;
+    scene.vidKey = el ? n * 10 + (v || lastV(n)) : 0;
+    return el;
+  }
+
+  /* 이 장면이 지금 쓰는 영상을 '사용 중'으로 표시하고, 들어냈으면 다시 살린다 */
+  function ensureVideo(scene) {
+    if (!scene.vidKey) return;
+    const live = VIDEO_EL[scene.vidKey];
+    if (!scene.vid || scene.vid._civDead || live !== scene.vid) {
+      attachVideo(scene, scene.stage, scene.imgV);
+    }
+    const rec = VIDEO_REC[scene.vidKey];
+    if (rec) { rec.lastUsed = performance.now(); rec.seq = ++vidSeq; }
   }
 
   function play(el) {
     try {
+      if (el.paused === false) return;
       const p = el.play();
       if (p && p.catch) p.catch(function () { /* 자동재생 차단 시 poster 유지 */ });
     } catch (e) { /* ignore */ }
@@ -613,7 +713,7 @@
       progTarget: 1, progCur: undefined, imgV: lastV(clampStage(stage)), vid: null };
     scene.S = buildParts(scene.stage);
     scene.img = stageImg(scene.stage, scene.imgV);
-    scene.vid = videoOf(scene.stage, scene.imgV);
+    attachVideo(scene, scene.stage, scene.imgV);
     loadVariants(scene.stage);
     return scene;
   }
@@ -651,7 +751,7 @@
     scene.S = buildParts(next);
     scene.imgV = v;
     scene.img = stageImg(next, v);
-    scene.vid = videoOf(next, v);
+    attachVideo(scene, next, v);
     loadVariants(next);
   }
 
@@ -664,7 +764,7 @@
     }
     scene.imgV = v;
     scene.img = stageImg(scene.stage, v);
-    scene.vid = videoOf(scene.stage, v);
+    attachVideo(scene, scene.stage, v);
     loadVariants(scene.stage);
   }
 
@@ -1528,8 +1628,10 @@
     setVariant(scene, nextV);
     scene.captured = false;
 
-    // 영상이 있으면 미리 재생 상태를 확인해 둔다(일시정지됐으면 다시 재생)
-    if (scene.vid && scene.vid.paused) play(scene.vid);
+    // 이 장면이 지금 쓰는 영상 — 매 프레임 '사용 중'으로 표시하고,
+    // 들어냈으면 다시 살린다(캐시에서 곧장 복구). 일시정지됐으면 다시 재생.
+    ensureVideo(scene);
+    if (scene.vid && scene.vid.paused && vidActive(scene.vidKey)) play(scene.vid);
 
     const src = sourceOf(scene);
     const ready = !!src;
@@ -1588,6 +1690,9 @@
         scene.tSwitch = 0;
       }
     }
+
+    // 안 쓰는 영상은 일시정지하고, 오래된 요소는 들어낸다
+    sweepVideos(performance.now());
   }
 
   /* ---------- 사전 로드 ---------- */
@@ -1615,5 +1720,18 @@
     },
     hasVideo,
     ART: ART,
+    /* 검증용 — 살아 있는 영상 요소의 상태(재생/순위/순번) */
+    videoState: function () {
+      const now = performance.now();
+      const out = [];
+      for (const k in VIDEO_REC) {
+        const r = VIDEO_REC[k];
+        out.push({ k: Number(k), n: r.n, v: r.v, seq: r.seq, idle: Math.round(now - r.lastUsed),
+          rank: vidRank(k), paused: r.el.paused, readyState: r.el.readyState,
+          t: Math.round(r.el.currentTime * 100) / 100, inDom: !!r.el.parentNode });
+      }
+      out.sort(function (a, b) { return b.seq - a.seq; });
+      return out;
+    },
   };
 })();
