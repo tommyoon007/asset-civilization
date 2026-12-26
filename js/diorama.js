@@ -77,6 +77,7 @@
   const VID_EVICT_MS = 6000;    // 한참 안 쓴 요소는 들어낸다
   const VIDEO_REC = {};         // k → { el, lastUsed, seq, n, v }
   let vidSeq = 0;               // 사용 순번 (같은 ms 에 겹쳐도 순서가 분명하게)
+  let heldFrames = 0;           // 새 그림·영상을 기다리며 직전 프레임을 유지한 횟수 (검증용)
 
   function stepsOf(n) { return STEPS[n] || VARS; }
   function lastV(n) { return stepsOf(n); }   // 마지막 변형 = 완공(접미사 없음)
@@ -214,8 +215,15 @@
     } catch (e) { /* ignore */ }
   }
 
+  /* 캔버스에 그려도 되는 영상 프레임인가 (2026-12-26 하얀 화면 버그 수정).
+     readyState 2(HAVE_CURRENT_DATA)만 보고 그리면, 안드로이드에서는 첫 프레임이
+     아직 디코드되기 전이라 빈 프레임이 번쩍 그려졌다. 실제 재생이 시작돼
+     currentTime 이 흐른(첫 프레임 디코드 완료) 영상이고 readyState 가 3 이상일
+     때만 그린다. 한 번 재생이 시작된 요소는 loop 으로 0에 되감긴 순간에도 인정한다. */
   function videoReady(el) {
-    return !!(el && el.readyState >= 2 && el.videoWidth > 0);
+    if (!el || el.readyState < 3 || !(el.videoWidth > 0)) return false;
+    if (el.currentTime > 0) { el._civStarted = true; return true; }
+    return el._civStarted === true;
   }
 
   /* 단계·변형에 맞는 영상 요소 (없으면 null) */
@@ -710,7 +718,8 @@
 
   function createScene(canvas, stage) {
     const scene = { canvas: canvas, stage: clampStage(stage), t0: performance.now(), prevFrame: null, tSwitch: 0, rect: null,
-      progTarget: 1, progCur: undefined, imgV: lastV(clampStage(stage)), vid: null };
+      progTarget: 1, progCur: undefined, imgV: lastV(clampStage(stage)), vid: null,
+      painted: false, lastKind: null };
     scene.S = buildParts(scene.stage);
     scene.img = stageImg(scene.stage, scene.imgV);
     attachVideo(scene, scene.stage, scene.imgV);
@@ -746,7 +755,7 @@
     // 지금 진행률에 맞는 변형으로 곧바로 갈아 끼운다(단계가 바뀌면 그림도 바뀐다)
     const v = variantOf(scene.progTarget, next);
     scene.prevFrame = captureFrame(scene);
-    scene.tSwitch = scene.prevFrame ? performance.now() : 0;
+    scene.tSwitch = 0;      // 새 그림·영상이 준비된 순간부터 크로스페이드 시작 (render)
     scene.stage = next;
     scene.S = buildParts(next);
     scene.imgV = v;
@@ -760,7 +769,7 @@
     if (v === scene.imgV) return;
     if (!scene.captured) {
       scene.prevFrame = captureFrame(scene);
-      scene.tSwitch = scene.prevFrame ? performance.now() : 0;
+      scene.tSwitch = 0;      // 새 그림·영상이 준비된 순간부터 크로스페이드 시작 (render)
     }
     scene.imgV = v;
     scene.img = stageImg(scene.stage, v);
@@ -1559,14 +1568,9 @@
     return null;
   }
 
-  function placeholder(ctx, w, h, stage) {
-    const g = ctx.createLinearGradient(0, 0, w * 0.6, h);
-    const n = Math.min(1, Math.max(0, (stage - 9) / 9));
-    g.addColorStop(0, "rgb(" + Math.round(150 + 40 * (1 - n)) + "," + Math.round(186 + 30 * (1 - n)) + "," + Math.round(216 - 30 * n) + ")");
-    g.addColorStop(1, "rgb(" + Math.round(120 + 20 * n) + "," + Math.round(150 + 10 * n) + "," + Math.round(150 - 30 * n) + ")");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  }
+  /* 예전의 밝은 placeholder() 는 2026-12-26 제거했다 — 새 그림·영상이 준비되기 전에
+     이 함수가 하늘빛 빈 화면을 그려 전환마다 하얀 번쩍임을 만들었다.
+     지금은 render() 가 직전에 그려 둔 유효한 프레임을 그대로 유지한다. */
 
   function drawOverlay(ctx, scene, t, w, h, box, dpr) {
     const S = scene.S;
@@ -1596,7 +1600,7 @@
     if (!rect.width || !rect.height) return;
     const wantW = Math.max(1, Math.round(rect.width * dpr));
     const wantH = Math.max(1, Math.round(rect.height * dpr));
-    if (cv.width !== wantW || cv.height !== wantH) { cv.width = wantW; cv.height = wantH; }
+    if (cv.width !== wantW || cv.height !== wantH) { cv.width = wantW; cv.height = wantH; scene.painted = false; }
 
     const ctx = cv.getContext("2d");
     if (!ctx) return;
@@ -1618,11 +1622,9 @@
     const nextV = variantOf(scene.progTarget, scene.stage);
     if (nextV !== scene.imgV) {
       scene.prevFrame = captureFrame(scene);
-      scene.tSwitch = scene.prevFrame ? now : 0;
+      scene.tSwitch = 0;      // 새 그림·영상이 준비된 순간부터 크로스페이드 시작
       scene.captured = true;
     }
-
-    ctx.clearRect(0, 0, w, h);
 
     // 건물 그림 변형 — 진행률이 0.33 / 0.66을 넘으면 그림 자체가 바뀐다
     setVariant(scene, nextV);
@@ -1634,18 +1636,37 @@
     if (scene.vid && scene.vid.paused && vidActive(scene.vidKey)) play(scene.vid);
 
     const src = sourceOf(scene);
-    const ready = !!src;
-    let box = null;
 
-    if (ready) {
-      box = drawScene(ctx, scene, src, w, h, t, 1, dpr);
-    } else {
-      placeholder(ctx, w, h, scene.stage);
+    // 새 그림·영상이 아직 준비되지 않았다 — 예전에는 여기서 밝은 placeholder() 를
+    // 그려 하얀 화면이 번쩍였다. 이제는 캔버스를 지우지 않고 직전에 그려 둔
+    // 유효한 프레임을 그대로 유지한다(아직 한 장도 못 그렸으면 어두운 바탕만).
+    if (!src) {
+      heldFrames++;
+      if (!scene.painted) {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#16202c";
+        ctx.fillRect(0, 0, w, h);
+      }
+      sweepVideos(performance.now());
+      return;
     }
 
-    scene.rect = box;
+    // 그림 ↔ 영상이 서로 넘어가는 순간도 직전 프레임을 찍어 부드럽게 겹쳐 바꾼다
+    const srcKind = src.video ? "v" : "i";
+    if (scene.painted && scene.lastKind && scene.lastKind !== srcKind && !scene.prevFrame) {
+      const cap = captureFrame(scene);
+      if (cap) { scene.prevFrame = cap; scene.tSwitch = now; }
+    }
+    scene.lastKind = srcKind;
+    // 준비되기 전까지 기다리던 크로스페이드는 지금부터 시작한다
+    if (scene.prevFrame && !scene.tSwitch) scene.tSwitch = now;
 
-    if (ready && box) {
+    ctx.clearRect(0, 0, w, h);
+    const box = drawScene(ctx, scene, src, w, h, t, 1, dpr);
+    scene.rect = box;
+    scene.painted = true;
+
+    if (box) {
       drawOverlay(ctx, scene, t, w, h, box, dpr);
       drawBuild(ctx, scene, t, box);
     }
@@ -1720,6 +1741,8 @@
     },
     hasVideo,
     ART: ART,
+    /* 검증용 — 준비 안 된 새 그림을 기다리며 직전 프레임을 유지한 횟수 */
+    runtime: function () { return { heldFrames: heldFrames }; },
     /* 검증용 — 살아 있는 영상 요소의 상태(재생/순위/순번) */
     videoState: function () {
       const now = performance.now();
@@ -1728,7 +1751,8 @@
         const r = VIDEO_REC[k];
         out.push({ k: Number(k), n: r.n, v: r.v, seq: r.seq, idle: Math.round(now - r.lastUsed),
           rank: vidRank(k), paused: r.el.paused, readyState: r.el.readyState,
-          t: Math.round(r.el.currentTime * 100) / 100, inDom: !!r.el.parentNode });
+          t: Math.round(r.el.currentTime * 100) / 100, inDom: !!r.el.parentNode,
+          frameReady: videoReady(r.el) });
       }
       out.sort(function (a, b) { return b.seq - a.seq; });
       return out;
